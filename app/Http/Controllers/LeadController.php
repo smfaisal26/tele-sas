@@ -27,7 +27,8 @@ class LeadController extends Controller
         $leads = $q->latest('id')->paginate(50)->withQueryString();
         $groups = LeadGroup::where('company_id', $this->cid())->withCount('leads')->with('product')->latest()->get();
         $agents = $this->agents();
-        return view('leads.index', compact('leads', 'groups', 'agents'));
+        $products = Product::where('company_id', $this->cid())->orderBy('name')->get(['id', 'name']);
+        return view('leads.index', compact('leads', 'groups', 'agents', 'products'));
     }
 
     protected function agents()
@@ -109,7 +110,7 @@ class LeadController extends Controller
     }
 
     /** copy numbers of a list into a new list for another product. returns [newGroup|null, added, skipped] */
-    protected function copyInto(LeadGroup $group, Product $product, ?string $which = null, ?string $name = null): array
+    protected function copyInto(LeadGroup $group, Product $product, ?string $which = null, ?string $name = null, ?array $ids = null, bool $anyGroup = false): array
     {
         $cid = $group->company_id;
         $r = (object) ['which' => $which, 'name' => $name];
@@ -117,7 +118,8 @@ class LeadController extends Controller
             'name' => $r->name ?: $group->name . ' → ' . $product->name, 'note' => 'Copied from: ' . $group->name]);
         $existing = $this->phonesForProduct($cid, $product->id);
         $black = Blacklist::where('company_id', $cid)->pluck('phone')->flip();
-        $q = $group->leads()->whereNotIn('status', ['wrong_number']);
+        $q = ($anyGroup ? Lead::where('company_id', $cid) : $group->leads())->whereNotIn('status', ['wrong_number']);
+        if ($ids) $q->whereIn('id', $ids);
         if ($r->which === 'no_order') $q->where('status', '!=', 'order_confirmed');
         if ($r->which === 'no_answer') $q->whereIn('status', Lead::RETRY); // no answer, busy, switched off, not reachable
         if ($r->which === 'interested') $q->whereIn('status', ['order_confirmed', ...Lead::FOLLOW]);
@@ -165,17 +167,37 @@ class LeadController extends Controller
     public function copyGroup(Request $r, LeadGroup $group)
     {
         abort_if((int) $group->company_id !== (int) $this->cid(), 404);
-        $r->validate(['product_id' => 'required|exists:products,id', 'which' => 'nullable|in:all,no_order,interested,no_answer']);
-        $cid = $this->cid();
-        $product = \App\Models\Product::where('company_id', $cid)->findOrFail($r->product_id);
-        if ((int) $product->id === (int) $group->product_id) return back()->with('err', 'This list is already for ' . $product->name);
+        $r->validate(['which' => 'nullable|in:all,no_order,interested,no_answer']);
+        $ids = array_filter((array) ($r->product_ids ?: [$r->product_id]));
+        $products = Product::where('company_id', $this->cid())->whereIn('id', $ids)
+            ->when($group->product_id, fn ($q) => $q->where('id', '!=', $group->product_id))->get();
+        if ($products->isEmpty()) return back()->with('err', 'Select at least one other product');
         @set_time_limit(0);
-
-        [$new, $added, $skipped] = $this->copyInto($group, $product, $r->which, $r->name);
-        if ($added === 0) {
-            return back()->with('err', "No new numbers: all $skipped numbers are already in a {$product->name} list or blacklisted.");
+        $msg = []; $last = null;
+        foreach ($products as $product) {
+            $name = $r->name ? ($products->count() > 1 ? $r->name . ' → ' . $product->name : $r->name) : null;
+            [$new, $added, $skipped] = $this->copyInto($group, $product, $r->which, $name, $r->ids ? (array) $r->ids : null);
+            $msg[] = "{$product->name}: $added" . ($skipped ? " ($skipped already there/blacklisted)" : '');
+            if ($new) $last = $new;
         }
-        return redirect('/leads?group=' . $new->id)->with('ok', "New list \"{$new->name}\" created for {$product->name}: $added numbers" . ($skipped ? " ($skipped skipped: already in this product / blacklisted)" : '') . '. Now assign them to agents.');
+        if (!$last) return back()->with('err', 'No new numbers: ' . implode(', ', $msg));
+        return redirect($products->count() > 1 ? '/leads/upload' : '/leads?group=' . $last->id)->with('ok', 'New list(s) created → ' . implode(' | ', $msg) . '. Now assign them to agents.');
+    }
+
+    /** selected numbers (from Leads table) -> new list(s) for chosen product(s) */
+    public function copySelected(Request $r)
+    {
+        $r->validate(['ids' => 'required|array|min:1', 'product_ids' => 'required|array|min:1']);
+        $cid = $this->cid();
+        $first = Lead::where('company_id', $cid)->whereIn('id', $r->ids)->firstOrFail();
+        $src = LeadGroup::where('company_id', $cid)->findOrFail($first->lead_group_id);
+        $products = Product::where('company_id', $cid)->whereIn('id', $r->product_ids)->get();
+        $msg = [];
+        foreach ($products as $product) {
+            [$new, $added, $skipped] = $this->copyInto($src, $product, null, 'Selected ' . now()->format('d M') . ' → ' . $product->name, (array) $r->ids, true);
+            $msg[] = "{$product->name}: $added" . ($skipped ? " ($skipped already there)" : '');
+        }
+        return back()->with('ok', 'Added to product list(s) → ' . implode(' | ', $msg));
     }
 
     /** Bulk assign: selected lead ids OR all unassigned of a group, split equally between chosen agents */
