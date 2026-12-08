@@ -61,6 +61,7 @@ Route::middleware('role:admin,manager,team_leader')->group(function () {
     Route::get('/leads', [C\LeadController::class, 'index']);
     Route::get('/leads/{lead}', [C\LeadController::class, 'show'])->whereNumber('lead');
     Route::post('/leads/assign', [C\LeadController::class, 'assign']);
+    Route::post('/leads/unassign', [C\LeadController::class, 'unassign']);
     // users: admin / manager(users perm) / team leader (own agents) - checked in controller
     Route::resource('users', C\UserController::class)->except('show', 'destroy');
     Route::post('/users/{user}/toggle', [C\UserController::class, 'toggle']);

@@ -105,7 +105,7 @@ class LeadController extends Controller
         $r->validate(['product_id' => 'required|exists:products,id', 'which' => 'nullable|in:all,no_order,interested,no_answer']);
         $cid = $this->cid();
         $product = \App\Models\Product::where('company_id', $cid)->findOrFail($r->product_id);
-        if ($product->id === $group->product_id) return back()->with('err', 'This list is already for ' . $product->name);
+        if ((int) $product->id === (int) $group->product_id) return back()->with('err', 'This list is already for ' . $product->name);
         @set_time_limit(0);
 
         $new = LeadGroup::create(['company_id' => $cid, 'product_id' => $product->id,
@@ -150,6 +150,20 @@ class LeadController extends Controller
         $ids = $q->pluck('id');
         foreach ($ids->values() as $i => $id) Lead::where('id', $id)->update(['assigned_to' => $agents[$i % $agents->count()]]);
         return back()->with('ok', $ids->count() . ' leads assigned to ' . $agents->count() . ' agent(s)');
+    }
+
+    /** take numbers back from an agent (pending ones, or selected ones) -> they become unassigned again */
+    public function unassign(Request $r)
+    {
+        $q = Lead::where('company_id', $this->cid())->whereNotNull('assigned_to');
+        if ($r->ids) $q->whereIn('id', $r->ids);
+        elseif ($r->from_agent) {
+            $q->where('assigned_to', $r->from_agent)->whereIn('status', ['new', 'call_back', 'interested', ...Lead::RETRY]);
+            if ($r->from_group) $q->where('lead_group_id', $r->from_group);
+        } else return back()->with('err', 'Select leads or an agent');
+        if (auth()->user()->isTL()) $q->whereIn('assigned_to', auth()->user()->agents()->pluck('id'));
+        $n = $q->update(['assigned_to' => null, 'callback_at' => null]);
+        return back()->with('ok', "$n numbers taken back (now unassigned)");
     }
 
     public function show(Lead $lead)

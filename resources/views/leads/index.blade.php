@@ -20,8 +20,11 @@
   <form method="post" action="/leads/assign" class="flex flex-wrap gap-2 items-end">@csrf
     <div><label class="lbl">From agent</label><select class="inp" name="from_agent">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select></div>
     <div><label class="lbl">To agent(s)</label><select class="inp" name="agents[]" multiple size="2">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select></div>
+    <div><label class="lbl">List (for take back)</label><select class="inp" name="from_group"><option value="">All lists</option>@foreach($groups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></div>
     <button class="btn">Transfer</button>
+    <button class="btn btn-red" formaction="/leads/unassign" onclick="return confirm('Take back this agent\'s pending numbers? They will become unassigned.')">↩ Take back (Unassign)</button>
   </form>
+  <div class="text-xs text-slate-500 mt-1">Take back = the agent's not-finished numbers (new, call back, didn't answer) return to the list as unassigned. Called/ordered ones stay.</div>
 </div>
 
 <form method="get" class="flex flex-wrap gap-2 mb-3">
@@ -33,7 +36,7 @@
 </form>
 
 <form method="post" action="/leads/assign" class="card overflow-x-auto">@csrf
-  <div class="p-2 flex gap-2 items-center border-b text-sm">Selected → <select name="agents[]" class="inp !w-48 !py-1">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select><button class="btn btn-sm">Assign selected</button></div>
+  <div class="p-2 flex gap-2 items-center border-b text-sm">Selected → <select name="agents[]" class="inp !w-48 !py-1">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select><button class="btn btn-sm">Assign selected</button><button class="btn btn-sm btn-red" formaction="/leads/unassign">↩ Unassign selected</button></div>
   <table class="tbl"><tr><th><input type="checkbox" onclick="document.querySelectorAll('.lc').forEach(c=>c.checked=this.checked)"></th><th>Name</th><th>Phone</th><th>Address</th><th>Group</th><th>Agent</th><th>Status</th><th>Tries</th><th>Last call</th></tr>
   @foreach($leads as $l)
   <tr><td><input class="lc" type="checkbox" name="ids[]" value="{{ $l->id }}"></td><td><a class="text-indigo-600" href="/leads/{{ $l->id }}">{{ $l->name ?: '—' }}</a></td><td>{{ $l->phone }}</td><td class="text-xs text-gray-600 max-w-xs">{{ $l->address ?: '—' }}</td><td>{{ $l->group->name ?? '' }}</td><td>{{ $l->agent->name ?? '—' }}</td>
