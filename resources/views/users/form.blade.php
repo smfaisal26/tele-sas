@@ -13,6 +13,9 @@
   <div><label class="lbl">Password {{ $user->exists ? '(leave empty to keep)' : '' }}</label><input class="inp" type="password" autocomplete="new-password" name="password" {{ $user->exists ? '' : 'required' }} minlength="6"></div>
   <label class="flex items-center gap-2 mt-5"><input type="checkbox" name="active" value="1" @checked($user->active ?? true)> Active</label>
 </div>
+<div><div class="lbl">Products this agent will work on (agents only — none ticked = all products)</div>
+<div class="grid sm:grid-cols-3 gap-2">@foreach($products as $p)<label class="flex items-center gap-2 p-2 border rounded-lg text-sm"><input type="checkbox" name="product_ids[]" value="{{ $p->id }}" @checked(in_array($p->id, array_map('intval', $user->product_ids ?? [])))> {{ $p->name }}</label>@endforeach</div>
+<div class="text-xs text-slate-500 mt-1">Agent will only get numbers from lists of these products, and can only order these products.</div></div>
 @if(auth()->user()->isAdmin())<div><div class="lbl">Manager permissions (Admin has all)</div>
 <div class="grid sm:grid-cols-3 gap-2">@foreach(\App\Models\User::PERMS as $k => $l)<label class="flex items-center gap-2 p-2 border rounded-lg text-sm"><input type="checkbox" name="permissions[]" value="{{ $k }}" @checked(in_array($k, $user->permissions ?? []))> {{ $l }}</label>@endforeach</div></div>@endif
 <button class="btn">Save</button>

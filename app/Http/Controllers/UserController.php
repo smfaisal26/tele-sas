@@ -29,7 +29,8 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
     public function index()
     {
         $users = $this->q()->with('teamLeader')->orderBy('role')->get();
-        return view('users.index', compact('users'));
+        $productNames = \App\Models\Product::where('company_id', auth()->user()->company_id)->pluck('name', 'id');
+        return view('users.index', compact('users', 'productNames'));
     }
 
     public function create() { return $this->form(new User(['role' => 'agent', 'active' => true, 'team_leader_id' => auth()->user()->isTL() ? auth()->id() : null])); }
@@ -40,7 +41,8 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
         $leaders = auth()->user()->isTL() ? collect([auth()->user()])
             : User::where('company_id', auth()->user()->company_id)->where('role', 'team_leader')->get();
         $roles = array_intersect_key(User::ROLES, array_flip($this->allowedRoles()));
-        return view('users.form', compact('user', 'leaders', 'roles'));
+        $products = \App\Models\Product::where('company_id', auth()->user()->company_id)->orderBy('name')->get(['id', 'name']);
+        return view('users.form', compact('user', 'leaders', 'roles', 'products'));
     }
 
     protected function own(User $user)
@@ -80,6 +82,8 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
         $d['company_id'] = auth()->user()->company_id;
         $d['permissions'] = auth()->user()->isAdmin() ? array_values(array_intersect($r->input('permissions', []), array_keys(User::PERMS))) : ($user->permissions ?? []);
         if ($d['role'] !== 'agent') $d['team_leader_id'] = null;
+        $pids = \App\Models\Product::where('company_id', $d['company_id'])->whereIn('id', (array) $r->input('product_ids', []))->pluck('id')->all();
+        $d['product_ids'] = $d['role'] === 'agent' && $pids ? array_values($pids) : null;
         $d['active'] = $r->boolean('active');
         $user->fill($d)->save();
         return redirect('/users')->with('ok', 'User saved');

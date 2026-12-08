@@ -8,7 +8,22 @@ class User extends Authenticatable
 {
     protected $guarded = [];
     protected $hidden = ['password', 'remember_token'];
-    protected $casts = ['permissions' => 'array', 'active' => 'boolean', 'last_seen_at' => 'datetime', 'password' => 'hashed'];
+    protected $casts = ['permissions' => 'array', 'product_ids' => 'array', 'active' => 'boolean', 'last_seen_at' => 'datetime', 'password' => 'hashed'];
+
+    /** agent limited to some products? returns product ids, or null = all products */
+    public function productScope(): ?array
+    {
+        return $this->role === 'agent' && !empty($this->product_ids) ? array_map('intval', $this->product_ids) : null;
+    }
+
+    /** lead query limited to this agent's products */
+    public function limitLeads($q)
+    {
+        if ($ids = $this->productScope()) {
+            $q->whereIn('lead_group_id', \App\Models\LeadGroup::where('company_id', $this->company_id)->whereIn('product_id', $ids)->select('id'));
+        }
+        return $q;
+    }
 
     public const ROLES = ['admin' => 'Admin', 'manager' => 'Manager', 'team_leader' => 'Team Leader', 'agent' => 'Agent'];
 

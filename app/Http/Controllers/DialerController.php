@@ -27,10 +27,10 @@ class DialerController extends Controller
     {
         $me = $this->me();
         if ($id = session('current_lead')) {
-            $l = Lead::where('assigned_to', $me->id)->find($id);
+            $l = $me->limitLeads(Lead::where('assigned_to', $me->id))->find($id);
             if ($l) return $l;
         }
-        $base = fn () => Lead::where('assigned_to', $me->id);
+        $base = fn () => $me->limitLeads(Lead::where('assigned_to', $me->id));
         $lead = $base()->whereNotNull('callback_at')->where('callback_at', '<=', now())
                 ->whereIn('status', Lead::FOLLOW)->orderBy('callback_at')->first()
             ?? $base()->where('status', 'new')->orderByRaw('last_called_at is not null, last_called_at')->orderBy('id')->first()
@@ -51,8 +51,8 @@ class DialerController extends Controller
         $stats = [
             'Today Calls' => CallLog::where('agent_id', $me->id)->where('created_at', '>=', $today)->count(),
             'Today Orders' => Order::where('agent_id', $me->id)->where('created_at', '>=', $today)->count(),
-            'Pending Leads' => Lead::where('assigned_to', $me->id)->whereIn('status', ['new', ...Lead::RETRY])->count(),
-            'Follow-ups Due' => Lead::where('assigned_to', $me->id)->whereIn('status', Lead::FOLLOW)->where('callback_at', '<=', now()->endOfDay())->count(),
+            'Pending Leads' => $me->limitLeads(Lead::where('assigned_to', $me->id))->whereIn('status', ['new', ...Lead::RETRY])->count(),
+            'Follow-ups Due' => $me->limitLeads(Lead::where('assigned_to', $me->id))->whereIn('status', Lead::FOLLOW)->where('callback_at', '<=', now()->endOfDay())->count(),
             'Delivered' => Order::where('agent_id', $me->id)->where('status', 'delivered')->count(),
             'Wallet' => '৳' . number_format($me->wallet, 0),
         ];
@@ -60,7 +60,8 @@ class DialerController extends Controller
         $auto = $autoAllowed && session('auto_dial', false);
         $gap = (int) $company->setting('dialer_gap', 5);
         $mask = $company->setting('mask_phone', true);
-        $products = Product::where('company_id', $me->company_id)->where('active', true)->get();
+        $products = Product::where('company_id', $me->company_id)->where('active', true)
+            ->when($me->productScope(), fn ($q, $ids) => $q->whereIn('id', $ids))->get();
         return view('dialer.index', compact('lead', 'orders', 'stats', 'auto', 'autoAllowed', 'gap', 'mask', 'products', 'company'));
     }
 
@@ -134,7 +135,8 @@ class DialerController extends Controller
     public function orderForm(Lead $lead)
     {
         $this->myLead($lead);
-        $products = Product::where('company_id', $lead->company_id)->where('active', true)->get();
+        $products = Product::where('company_id', $lead->company_id)->where('active', true)
+            ->when($this->me()->productScope(), fn ($q, $ids) => $q->whereIn('id', $ids))->get();
         $prev = Order::where('company_id', $lead->company_id)->where('phone', $lead->phone)->latest()->get();
         return view('dialer.order', compact('lead', 'products', 'prev'));
     }
@@ -160,7 +162,8 @@ class DialerController extends Controller
         ]);
         $phone = Lead::normalize($d['phone']);
         if (!$phone) return back()->withInput()->with('err', 'Invalid phone number');
-        $products = Product::where('company_id', $cid)->whereIn('id', collect($d['items'])->pluck('product_id'))->get()->keyBy('id');
+        $products = Product::where('company_id', $cid)->whereIn('id', collect($d['items'])->pluck('product_id'))
+            ->when(auth()->user()->productScope(), fn ($q, $ids) => $q->whereIn('id', $ids))->get()->keyBy('id');
         $merged = [];
         foreach ($d['items'] as $it) $merged[$it['product_id']] = ($merged[$it['product_id']] ?? 0) + (int) $it['qty'];
         $sub = 0; $delivery = 0; $items = [];
@@ -199,7 +202,7 @@ class DialerController extends Controller
     public function followups()
     {
         $me = $this->me();
-        $base = fn () => Lead::where('assigned_to', $me->id)->whereIn('status', Lead::FOLLOW);
+        $base = fn () => $me->limitLeads(Lead::where('assigned_to', $me->id))->whereIn('status', Lead::FOLLOW);
         $tab = request('tab', 'today');
         $q = $base()->with('group');
         if ($tab === 'today') $q->where('callback_at', '<=', now()->endOfDay());
