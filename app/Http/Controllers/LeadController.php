@@ -161,6 +161,28 @@ class LeadController extends Controller
         return view('leads.show', compact('lead', 'orders'));
     }
 
+    /** download all numbers of one list as CSV (opens in Excel) */
+    public function downloadGroup(LeadGroup $group)
+    {
+        abort_if($group->company_id !== $this->cid() || !auth()->user()->hasPerm('export'), 403);
+        $file = preg_replace('/[^A-Za-z0-9_-]+/', '-', $group->name) . '-' . now()->format('Ymd') . '.csv';
+        return response()->streamDownload(function () use ($group) {
+            @set_time_limit(0);
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // so Excel shows Bangla correctly
+            fputcsv($out, ['Name', 'Phone', 'Address', 'Status', 'Agent', 'Calls', 'Last call', 'Follow-up', 'Note']);
+            $agents = \App\Models\User::where('company_id', $group->company_id)->pluck('name', 'id');
+            $group->leads()->orderBy('id')->chunk(2000, function ($rows) use ($out, $agents) {
+                foreach ($rows as $l) {
+                    fputcsv($out, [$l->name, '="' . $l->phone . '"',  $l->address, Lead::STATUSES[$l->status] ?? ucfirst($l->status),
+                        $agents[$l->assigned_to] ?? '', $l->attempts, $l->last_called_at?->format('d M Y h:i A'),
+                        $l->callback_at?->format('d M Y h:i A'), $l->note]);
+                }
+            });
+            fclose($out);
+        }, $file, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function destroyGroup(LeadGroup $group)
     {
         abort_if($group->company_id !== $this->cid() || !auth()->user()->hasPerm('delete'), 403);

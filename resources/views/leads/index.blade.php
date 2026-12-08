@@ -9,7 +9,8 @@
   <td><form method="post" action="/leads/assign" class="flex flex-wrap gap-2 items-center">@csrf<input type="hidden" name="group_id" value="{{ $g->id }}">
     <select name="agents[]" multiple class="inp !w-56 !py-1 text-xs" size="2">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select>
     <button class="btn btn-sm">Assign equally</button></form></td>
-  <td>@if(auth()->user()->hasPerm('delete'))<form method="post" action="/lead-groups/{{ $g->id }}" onsubmit="return confirm('Delete group & its uncalled leads?')">@csrf @method('DELETE')<button class="btn btn-red btn-sm">Del</button></form>@endif</td></tr>
+  <td class="whitespace-nowrap">@if(auth()->user()->hasPerm('export'))<a class="btn btn-green btn-sm" href="/lead-groups/{{ $g->id }}/download">⬇ Download</a>@endif
+  @if(auth()->user()->hasPerm('delete'))<form class="inline" method="post" action="/lead-groups/{{ $g->id }}" onsubmit="return confirm('Delete group & its uncalled leads?')">@csrf @method('DELETE')<button class="btn btn-red btn-sm">Del</button></form>@endif</td></tr>
   @endforeach
   </table>
 </div>

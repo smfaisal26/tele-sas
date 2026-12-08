@@ -44,6 +44,7 @@
             <input class="inp" name="name" placeholder="New list name (optional)">
             <button class="btn btn-sm w-full justify-center">Create list</button>
           </form></details>
+        @if(auth()->user()->hasPerm('export'))<a class="btn btn-green btn-sm" href="/lead-groups/{{ $g->id }}/download">⬇ Download</a>@endif
         @if(auth()->user()->hasPerm('delete'))<form class="inline" method="post" action="/lead-groups/{{ $g->id }}" onsubmit="return confirm('Delete this list and its uncalled numbers?')">@csrf @method('DELETE')<button class="btn btn-red btn-sm">Del</button></form>@endif</td>
     </tr>
     @empty <tr><td colspan="11" class="text-slate-500 p-4">No lists uploaded yet</td></tr>
