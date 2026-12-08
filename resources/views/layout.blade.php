@@ -40,7 +40,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
         @php($links['/team/live'] = '🟢 Live Monitor')
         @if($u->hasPerm('orders')) @php($links['/orders'] = '📦 Orders') @endif
         @php($links['/leads'] = '👥 Leads')
-        @if($u->hasPerm('leads')) @php($links['/leads/upload'] = '⬆️ Upload Leads') @php($links['/leads/products'] = '🔗 Number → Products') @php($links['/blacklist'] = '🚫 Blacklist') @endif
+        @if($u->hasPerm('leads')) @php($links['/leads/upload'] = '⬆️ Upload Leads') @php($links['/leads/products'] = '🔗 Lists → Products') @php($links['/blacklist'] = '🚫 Blacklist') @endif
         @if($u->hasPerm('products')) @php($links['/products'] = '🛍️ Products') @endif
         @php($links['/team/calls'] = '🎧 Call Logs')
         @if($u->hasPerm('reports') || $u->isTL()) @php($links['/reports'] = '📊 Business Reports') @endif

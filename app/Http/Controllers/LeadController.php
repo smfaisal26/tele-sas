@@ -115,7 +115,8 @@ class LeadController extends Controller
         $cid = $group->company_id;
         $r = (object) ['which' => $which, 'name' => $name];
         $new = LeadGroup::create(['company_id' => $cid, 'product_id' => $product->id,
-            'name' => $r->name ?: $group->name . ' → ' . $product->name, 'note' => 'Copied from: ' . $group->name]);
+            'name' => $r->name ?: $group->name . ' → ' . $product->name, 'note' => 'Copied from: ' . $group->name,
+            'source_id' => $anyGroup ? null : ($group->source_id ?: $group->id)]);
         $existing = $this->phonesForProduct($cid, $product->id);
         $black = Blacklist::where('company_id', $cid)->pluck('phone')->flip();
         $q = ($anyGroup ? Lead::where('company_id', $cid) : $group->leads())->whereNotIn('status', ['wrong_number']);
@@ -143,24 +144,18 @@ class LeadController extends Controller
     public function numberProducts(Request $r)
     {
         $cid = $this->cid();
+        $groups = LeadGroup::where('company_id', $cid)->with('product')->withCount('leads')->orderByDesc('id')->get();
+        // numbers per list per agent
+        $byAgent = Lead::where('company_id', $cid)->selectRaw('lead_group_id, assigned_to, count(*) c')
+            ->groupBy('lead_group_id', 'assigned_to')->get()->groupBy('lead_group_id');
+        $agents = User::where('company_id', $cid)->pluck('name', 'id');
+        $families = $groups->groupBy(fn ($g) => $g->source_id ?: $g->id)
+            ->map(fn ($fam, $root) => ['root' => $groups->firstWhere('id', (int) $root) ?? $fam->first(), 'lists' => $fam->sortBy('id')->values()]);
+        if ($r->product) $families = $families->filter(fn ($f) => $f['lists']->contains(fn ($g) => (int) $g->product_id === (int) $r->product));
+        if ($r->agent) $families = $families->filter(fn ($f) => $f['lists']->contains(fn ($g) => ($byAgent[$g->id] ?? collect())->contains(fn ($x) => (int) $x->assigned_to === (int) $r->agent)));
         $products = Product::where('company_id', $cid)->pluck('name', 'id');
-        $groups = LeadGroup::where('company_id', $cid)->pluck('product_id', 'id');
-        $q = Lead::where('leads.company_id', $cid)->join('lead_groups', 'lead_groups.id', '=', 'leads.lead_group_id')
-            ->selectRaw('leads.phone, max(leads.name) as name, count(distinct coalesce(lead_groups.product_id, 0)) as pc, group_concat(distinct coalesce(lead_groups.product_id, 0)) as pids')
-            ->groupBy('leads.phone');
-        if ($r->phone) $q->where('leads.phone', 'like', '%' . preg_replace('/\D/', '', $r->phone) . '%');
-        if ($r->product) $q->havingRaw('sum(case when lead_groups.product_id = ? then 1 else 0 end) > 0', [(int) $r->product]);
-        if ($r->multi) $q->havingRaw('count(distinct coalesce(lead_groups.product_id, 0)) > 1');
-        $rows = $q->orderByDesc('pc')->orderBy('leads.phone')->paginate(100)->withQueryString();
-        // details per phone on this page: product -> agent/status
-        $detail = Lead::where('company_id', $cid)->whereIn('phone', $rows->pluck('phone'))->with('agent:id,name')
-            ->get(['phone', 'lead_group_id', 'assigned_to', 'status'])->groupBy('phone');
-        $stats = [
-            'numbers' => Lead::where('company_id', $cid)->distinct()->count('phone'),
-            'multi' => \DB::query()->fromSub(Lead::where('leads.company_id', $cid)->join('lead_groups', 'lead_groups.id', '=', 'leads.lead_group_id')
-                ->selectRaw('leads.phone')->groupBy('leads.phone')->havingRaw('count(distinct coalesce(lead_groups.product_id, 0)) > 1'), 'x')->count(),
-        ];
-        return view('leads.products', compact('rows', 'products', 'groups', 'detail', 'stats'));
+        $agentList = User::where('company_id', $cid)->where('role', 'agent')->pluck('name', 'id');
+        return view('leads.products', compact('families', 'byAgent', 'agents', 'products', 'agentList'));
     }
 
     /** Use the same list for another product: copies numbers into a new list for that product */

@@ -1,24 +1,31 @@
 @extends('layout')
-@section('title', 'Number → Products')
+@section('title', 'Lists → Products & Agents')
 @section('content')
-<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-  <div class="card p-4"><div class="text-xs text-slate-500">Total numbers</div><div class="text-2xl font-bold">{{ number_format($stats['numbers']) }}</div></div>
-  <div class="card p-4"><div class="text-xs text-slate-500">In 2+ products</div><div class="text-2xl font-bold text-indigo-700">{{ number_format($stats['multi']) }}</div></div>
-</div>
 <form method="get" class="flex flex-wrap gap-2 mb-3 items-center">
-  <input class="inp !w-44" name="phone" value="{{ request('phone') }}" placeholder="Search phone">
   <select class="inp !w-auto" name="product"><option value="">Any product</option>@foreach($products as $id => $n)<option value="{{ $id }}" @selected(request('product')==$id)>{{ $n }}</option>@endforeach</select>
-  <label class="flex items-center gap-1 text-sm"><input type="checkbox" name="multi" value="1" @checked(request('multi'))> Only numbers in 2+ products</label>
+  <select class="inp !w-auto" name="agent"><option value="">Any agent</option>@foreach($agentList as $id => $n)<option value="{{ $id }}" @selected(request('agent')==$id)>{{ $n }}</option>@endforeach</select>
   <button class="btn btn-gray">Filter</button>
 </form>
-<div class="card overflow-x-auto"><table class="tbl"><tr><th>Phone</th><th>Name</th><th>Products</th><th>Product → agent / status</th></tr>
-@forelse($rows as $row)
-<tr><td class="whitespace-nowrap font-mono">{{ $row->phone }}</td><td>{{ $row->name ?: '—' }}</td><td><span class="badge {{ $row->pc > 1 ? 'bg-indigo-100 text-indigo-700' : '' }}">{{ $row->pc }}</span></td>
-<td class="text-xs">@foreach(($detail[$row->phone] ?? collect()) as $l)
-  <div><b>{{ $products[$groups[$l->lead_group_id] ?? 0] ?? 'No product' }}</b> → {{ $l->agent->name ?? 'Unassigned' }} · {{ \App\Models\Lead::STATUSES[$l->status] ?? ucfirst($l->status) }}</div>
-@endforeach</td></tr>
+<div class="space-y-3">
+@forelse($families as $f)
+<div class="card overflow-x-auto">
+  <div class="p-3 border-b flex flex-wrap gap-2 items-center"><span class="font-bold">📋 {{ $f['root']->name }}</span>
+    <span class="badge">{{ $f['lists']->pluck('product_id')->filter()->unique()->count() }} product(s)</span>
+    <span class="text-xs text-slate-500">Uploaded {{ $f['root']->created_at->format('d M Y') }}</span></div>
+  <table class="tbl"><tr><th>Product</th><th>List</th><th>Numbers</th><th>Assigned to agents</th><th></th></tr>
+  @foreach($f['lists'] as $g)
+    @php $rows = $byAgent[$g->id] ?? collect(); $un = (int) optional($rows->firstWhere('assigned_to', null))->c; @endphp
+    <tr><td class="font-semibold">{{ $g->product->name ?? '— No product' }}</td><td class="text-xs">{{ $g->name }}</td><td>{{ number_format($g->leads_count) }}</td>
+    <td class="text-xs">
+      @foreach($rows->whereNotNull('assigned_to')->sortByDesc('c') as $x)<span class="badge bg-indigo-100 text-indigo-700 mr-1 mb-1">{{ $agents[$x->assigned_to] ?? 'Agent #'.$x->assigned_to }}: {{ number_format($x->c) }}</span>@endforeach
+      @if($un)<span class="badge bg-amber-100 text-amber-800">Unassigned: {{ number_format($un) }}</span>@endif
+    </td>
+    <td><a class="btn btn-gray btn-sm" href="/leads?group={{ $g->id }}">View / Assign</a></td></tr>
+  @endforeach
+  </table>
+</div>
 @empty
-<tr><td colspan="4" class="text-center text-slate-500 p-6">No numbers found.</td></tr>
+<div class="card p-6 text-center text-slate-500">No lists found.</div>
 @endforelse
-</table></div>{{ $rows->links() }}
+</div>
 @endsection
