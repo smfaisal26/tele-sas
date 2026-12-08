@@ -49,6 +49,9 @@ class DashboardController extends Controller
             $stats['Total Profit'] = '৳' . number_format($pAll['profit']);
             $profit = ['This month' => $pMonth, 'All time' => $pAll];
             $stats['Stock Value'] = '৳' . number_format(Product::where('company_id', $cid)->selectRaw('sum(stock*cost_price) v')->value('v') ?? 0);
+            $stats['Total Leads'] = number_format(Lead::where('company_id', $cid)->count());
+            // same number given to several products counts once here
+            $stats['Unique Numbers'] = number_format(Lead::where('company_id', $cid)->distinct()->count('phone'));
             $stats['Pending Leads'] = Lead::where('company_id', $cid)->whereIn('status', ['new', ...Lead::RETRY])->count();
         }
         $agents = User::where('company_id', $cid)->where('role', 'agent')
