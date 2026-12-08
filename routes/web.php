@@ -1,0 +1,98 @@
+<?php
+
+use App\Http\Controllers as C;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', fn () => redirect('/dashboard'));
+Route::get('/login', [C\AuthController::class, 'show'])->name('login');
+Route::post('/login', [C\AuthController::class, 'login'])->middleware('throttle:30,1');
+Route::post('/logout', [C\AuthController::class, 'logout'])->name('logout');
+Route::post('/webhook/steadfast/{company}/{token}', [C\WebhookController::class, 'steadfast']);
+
+// Super admin
+Route::middleware('role:super_admin')->prefix('super')->group(function () {
+    Route::get('/', [C\SuperController::class, 'index']);
+    Route::get('/companies/create', [C\SuperController::class, 'create']);
+    Route::post('/companies', [C\SuperController::class, 'store']);
+    Route::get('/companies/{company}/edit', [C\SuperController::class, 'edit']);
+    Route::put('/companies/{company}', [C\SuperController::class, 'update']);
+    Route::post('/companies/{company}/toggle', [C\SuperController::class, 'toggle']);
+    Route::post('/companies/{company}/login', [C\SuperController::class, 'loginAs']);
+});
+
+Route::middleware('role')->group(function () {
+    Route::get('/dashboard', [C\DashboardController::class, 'index']);
+    Route::get('/wallet', [C\WalletController::class, 'mine']);
+    Route::get('/profile', [C\ProfileController::class, 'edit']);
+    Route::post('/profile', [C\ProfileController::class, 'update']);
+    Route::post('/wallet/withdraw', [C\WalletController::class, 'requestWithdraw']);
+});
+
+// Agent
+Route::middleware('role:agent')->prefix('dialer')->group(function () {
+    Route::get('/', [C\DialerController::class, 'index']);
+    Route::post('/auto', [C\DialerController::class, 'toggleAuto']);
+    Route::post('/live', [C\DialerController::class, 'liveStatus']);
+    Route::get('/orders', [C\DialerController::class, 'myOrders']);
+    Route::get('/followups', [C\DialerController::class, 'followups']);
+    Route::get('/{lead}/call', [C\DialerController::class, 'call']);
+    Route::get('/{lead}/open', [C\DialerController::class, 'callNow']);
+    Route::get('/{lead}/whatsapp', [C\DialerController::class, 'whatsapp']);
+    Route::post('/{lead}/status', [C\DialerController::class, 'status']);
+    Route::post('/{lead}/skip', [C\DialerController::class, 'skip']);
+    Route::get('/{lead}/order', [C\DialerController::class, 'orderForm']);
+    Route::post('/{lead}/order', [C\DialerController::class, 'orderStore']);
+});
+
+// Team leader + managers + admin
+Route::middleware('role:admin,manager,team_leader')->group(function () {
+    Route::get('/team/live', [C\TeamController::class, 'live']);
+    Route::get('/team/calls', [C\TeamController::class, 'calls']);
+    Route::get('/team/calls/{call}/recording', [C\TeamController::class, 'recording']);
+    Route::post('/team/calls/{call}/feedback', [C\TeamController::class, 'feedback']);
+    Route::get('/team/report', [C\TeamController::class, 'report']);
+    Route::get('/leads', [C\LeadController::class, 'index']);
+    Route::get('/leads/{lead}', [C\LeadController::class, 'show'])->whereNumber('lead');
+    Route::post('/leads/assign', [C\LeadController::class, 'assign']);
+});
+
+// Admin + manager (permission based)
+Route::middleware('role:admin,manager')->group(function () {
+    Route::middleware('perm:products')->group(function () {
+        Route::resource('products', C\ProductController::class)->except('show');
+        Route::post('/products/{product}/stock', [C\ProductController::class, 'stock']);
+    });
+    Route::middleware('perm:leads')->group(function () {
+        Route::get('/leads/upload', [C\LeadController::class, 'uploadForm']);
+        Route::post('/leads/upload', [C\LeadController::class, 'upload']);
+        Route::delete('/lead-groups/{group}', [C\LeadController::class, 'destroyGroup']);
+        Route::get('/blacklist', [C\LeadController::class, 'blacklist']);
+        Route::post('/blacklist', [C\LeadController::class, 'addBlacklist']);
+        Route::delete('/blacklist/{row}', [C\LeadController::class, 'removeBlacklist']);
+    });
+    Route::middleware('perm:orders')->group(function () {
+        Route::get('/orders', [C\OrderController::class, 'index']);
+        Route::get('/orders/create', [C\OrderController::class, 'create']);
+        Route::post('/orders', [C\OrderController::class, 'store']);
+        Route::post('/orders/bulk', [C\OrderController::class, 'bulk']);
+        Route::get('/orders/{order}', [C\OrderController::class, 'show']);
+        Route::put('/orders/{order}', [C\OrderController::class, 'update']);
+        Route::post('/orders/{order}/status', [C\OrderController::class, 'status']);
+        Route::post('/orders/{order}/courier', [C\OrderController::class, 'courier']);
+        Route::post('/orders/{order}/sync', [C\OrderController::class, 'sync']);
+        Route::get('/orders/{order}/invoice', [C\OrderController::class, 'invoice']);
+    });
+    Route::middleware('perm:users')->group(function () {
+        Route::resource('users', C\UserController::class)->except('show', 'destroy');
+        Route::post('/users/{user}/toggle', [C\UserController::class, 'toggle']);
+        Route::get('/login-history', [C\UserController::class, 'logins']);
+        Route::get('/wallets', [C\WalletController::class, 'admin']);
+        Route::post('/wallets/bonus', [C\WalletController::class, 'bonus']);
+        Route::post('/withdraws/{req}', [C\WalletController::class, 'decide']);
+    });
+    Route::middleware('perm:settings')->group(function () {
+        Route::get('/settings', [C\SettingsController::class, 'edit']);
+        Route::post('/settings', [C\SettingsController::class, 'update']);
+        Route::post('/settings/test-courier', [C\SettingsController::class, 'testCourier']);
+    });
+});

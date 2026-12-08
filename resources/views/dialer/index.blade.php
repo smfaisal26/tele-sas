@@ -1,0 +1,105 @@
+@extends('layout')
+@section('title', 'Dialer')
+@section('content')
+@include('partials.stats')
+@php($me = auth()->user())
+<div class="card p-3 mb-4 flex flex-wrap items-center gap-3">
+  <div class="text-sm">My status: <span class="badge">{{ $me->live_status }}</span></div>
+  @if($me->live_status === 'break')
+    <form method="post" action="/dialer/live">@csrf<input type="hidden" name="status" value="ready"><button class="btn btn-green btn-sm">▶ Resume (Ready)</button></form>
+  @else
+    <form method="post" action="/dialer/live">@csrf<input type="hidden" name="status" value="break"><button class="btn btn-amber btn-sm">☕ Take break</button></form>
+  @endif
+  @if($autoAllowed)
+  <form method="post" action="/dialer/auto" class="ml-auto">@csrf
+    <button class="btn btn-sm {{ $auto ? 'btn-green' : 'btn-gray' }}">⚡ Auto Dialer: {{ $auto ? 'ON' : 'OFF' }}</button>
+  </form>
+  @endif
+</div>
+
+@if(!$lead)
+  <div class="card p-10 text-center text-slate-500">🎉 No leads in your queue right now. Ask your admin/team leader to assign more.</div>
+@else
+@php($p = $lead->group?->product)
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="lg:col-span-2 space-y-4">
+    <div class="card p-5">
+      <div class="flex justify-between items-start gap-3">
+        <div>
+          <div class="text-2xl font-bold">{{ $lead->name ?: 'Customer' }}</div>
+          <div class="text-lg tracking-wider select-none" oncopy="return false">{{ $mask ? \App\Models\Lead::mask($lead->phone) : $lead->phone }}</div>
+          <div class="text-sm text-slate-500">{{ $lead->address }}</div>
+          <div class="mt-1 text-xs"><span class="badge">{{ $lead->group->name ?? '' }}</span> <span class="badge">Try #{{ $lead->attempts + 1 }}</span>
+            @if($lead->callback_at)<span class="badge bg-amber-100 text-amber-800">Callback {{ $lead->callback_at->format('d M h:i A') }}</span>@endif
+            @if($orders->count())<span class="badge bg-red-100 text-red-700">Previous orders: {{ $orders->count() }}</span>@endif
+          </div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <a id="callBtn" href="/dialer/{{ $lead->id }}/call" class="btn btn-green text-lg justify-center">📞 Call</a>
+          @if($company->hasFeature('whatsapp'))<a href="/dialer/{{ $lead->id }}/whatsapp" target="_blank" class="btn btn-sm justify-center" style="background:#25D366">WhatsApp</a>@endif
+          <form method="post" action="/dialer/{{ $lead->id }}/skip">@csrf<button class="btn btn-gray btn-sm w-full justify-center">Skip ⏭</button></form>
+        </div>
+      </div>
+      <div id="autoBox" class="hidden mt-3 p-2 rounded-lg bg-green-50 text-green-800 text-sm flex justify-between items-center">
+        <span>Auto calling in <b id="cd">{{ $gap }}</b>s…</span><button type="button" onclick="stopAuto()" class="btn btn-sm btn-red">Pause</button>
+      </div>
+    </div>
+
+    <form method="post" action="/dialer/{{ $lead->id }}/status" enctype="multipart/form-data" class="card p-5 space-y-3">
+      @csrf
+      <div class="font-semibold">Call result</div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        @foreach(\App\Models\Lead::STATUSES as $k => $l)
+          <label class="border rounded-lg p-2 text-sm cursor-pointer has-[:checked]:bg-indigo-600 has-[:checked]:text-white">
+            <input type="radio" name="status" value="{{ $k }}" class="hidden" required onchange="document.getElementById('cb').classList.toggle('hidden', !['call_back','interested'].includes(this.value))"> {{ $l }}
+          </label>
+        @endforeach
+      </div>
+      <div id="cb" class="hidden"><label class="lbl">Follow-up date & time</label><input class="inp" type="datetime-local" name="callback_at"></div>
+      <div><label class="lbl">Note</label><textarea class="inp" name="note" rows="2" placeholder="Customer objection, reason, interest…"></textarea></div>
+      @if($company->hasFeature('recording'))<div><label class="lbl">Call recording (optional)</label><input class="inp" type="file" name="recording" accept="audio/*"></div>@endif
+      <button class="btn w-full justify-center">Save & Next ➜</button>
+      <p class="text-xs text-slate-500">“Order Confirmed” দিলে অর্ডার ফর্ম খুলবে।</p>
+    </form>
+  </div>
+
+  <div class="space-y-4">
+    @if($p)
+    <div class="card p-4">
+      @if($p->image)<img src="/{{ $p->image }}" class="w-full h-40 object-cover rounded-lg mb-2">@endif
+      <div class="font-bold">{{ $p->name }}</div>
+      <div class="text-indigo-700 font-bold">৳{{ $p->salePrice() }} @if($p->offer_price > 0)<s class="text-slate-400 text-sm">৳{{ $p->price }}</s>@endif</div>
+      <div class="text-xs text-slate-500">Stock: {{ $p->stock }}</div>
+      <div class="text-sm mt-2 whitespace-pre-line">{{ $p->description }}</div>
+    </div>
+    @if($p->call_script)<div class="card p-4 bg-amber-50"><div class="font-semibold mb-1">📜 Script</div><div class="text-sm whitespace-pre-line">{{ $p->call_script }}</div></div>@endif
+    @endif
+    <div class="card p-4"><div class="font-semibold mb-2">Previous calls</div>
+      @forelse($lead->calls->take(5) as $c)<div class="text-xs border-b py-1">{{ $c->created_at->format('d M h:i A') }} · {{ $c->agent->name }} · <b>{{ $c->status }}</b><br>{{ $c->note }}</div>
+      @empty <div class="text-xs text-slate-500">First call</div> @endforelse
+    </div>
+    @if($orders->count())<div class="card p-4"><div class="font-semibold mb-2">Previous orders</div>
+      @foreach($orders as $o)<div class="text-xs border-b py-1">#{{ $o->id }} · ৳{{ $o->total }} · <b>{{ $o->status }}</b></div>@endforeach</div>@endif
+  </div>
+</div>
+@endif
+@endsection
+
+@push('scripts')
+@if($lead && $auto && $me->live_status !== 'break')
+<script>
+  // Auto dialer: one automatic call per lead, after the gap set by admin
+  const key = 'dialed_{{ $lead->id }}';
+  let left = {{ $gap }}, timer = null;
+  function stopAuto(){ clearInterval(timer); document.getElementById('autoBox').classList.add('hidden'); }
+  if (!sessionStorage.getItem(key)) {
+    document.getElementById('autoBox').classList.remove('hidden');
+    timer = setInterval(() => {
+      left--; document.getElementById('cd').textContent = left;
+      if (left <= 0) { stopAuto(); sessionStorage.setItem(key, 1); window.location.href = document.getElementById('callBtn').href; }
+    }, 1000);
+  }
+</script>
+@endif
+<script>document.getElementById('callBtn')?.addEventListener('click', () => sessionStorage.setItem('dialed_{{ $lead?->id }}', 1));</script>
+@endpush

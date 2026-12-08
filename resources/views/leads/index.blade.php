@@ -1,0 +1,44 @@
+@extends('layout')
+@section('title', 'Leads')
+@section('content')
+<div class="card p-3 mb-4 overflow-x-auto">
+  <div class="font-semibold mb-2">Groups</div>
+  <table class="tbl"><tr><th>Group</th><th>Product</th><th>Leads</th><th>Assign unassigned leads to agents</th><th></th></tr>
+  @foreach($groups as $g)
+  <tr><td><a class="text-indigo-600 font-semibold" href="/leads?group={{ $g->id }}">{{ $g->name }}</a></td><td>{{ $g->product->name ?? '—' }}</td><td>{{ $g->leads_count }}</td>
+  <td><form method="post" action="/leads/assign" class="flex flex-wrap gap-2 items-center">@csrf<input type="hidden" name="group_id" value="{{ $g->id }}">
+    <select name="agents[]" multiple class="inp !w-56 !py-1 text-xs" size="2">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select>
+    <button class="btn btn-sm">Assign equally</button></form></td>
+  <td>@if(auth()->user()->hasPerm('delete'))<form method="post" action="/lead-groups/{{ $g->id }}" onsubmit="return confirm('Delete group & its uncalled leads?')">@csrf @method('DELETE')<button class="btn btn-red btn-sm">Del</button></form>@endif</td></tr>
+  @endforeach
+  </table>
+</div>
+
+<div class="card p-3 mb-4">
+  <div class="font-semibold mb-2">🔁 Transfer pending leads from one agent to others</div>
+  <form method="post" action="/leads/assign" class="flex flex-wrap gap-2 items-end">@csrf
+    <div><label class="lbl">From agent</label><select class="inp" name="from_agent">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select></div>
+    <div><label class="lbl">To agent(s)</label><select class="inp" name="agents[]" multiple size="2">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select></div>
+    <button class="btn">Transfer</button>
+  </form>
+</div>
+
+<form method="get" class="flex flex-wrap gap-2 mb-3">
+  <select class="inp !w-auto" name="group"><option value="">All groups</option>@foreach($groups as $g)<option value="{{ $g->id }}" @selected(request('group')==$g->id)>{{ $g->name }}</option>@endforeach</select>
+  <select class="inp !w-auto" name="status"><option value="">All status</option><option value="new" @selected(request('status')=='new')>New</option>@foreach(\App\Models\Lead::STATUSES as $k => $l)<option value="{{ $k }}" @selected(request('status')==$k)>{{ $l }}</option>@endforeach</select>
+  <select class="inp !w-auto" name="agent"><option value="">Any agent</option><option value="none" @selected(request('agent')=='none')>Unassigned</option>@foreach($agents as $a)<option value="{{ $a->id }}" @selected(request('agent')==$a->id)>{{ $a->name }}</option>@endforeach</select>
+  <input class="inp !w-40" name="phone" value="{{ request('phone') }}" placeholder="Phone">
+  <button class="btn btn-gray">Filter</button>
+</form>
+
+<form method="post" action="/leads/assign" class="card overflow-x-auto">@csrf
+  <div class="p-2 flex gap-2 items-center border-b text-sm">Selected → <select name="agents[]" class="inp !w-48 !py-1">@foreach($agents as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select><button class="btn btn-sm">Assign selected</button></div>
+  <table class="tbl"><tr><th><input type="checkbox" onclick="document.querySelectorAll('.lc').forEach(c=>c.checked=this.checked)"></th><th>Name</th><th>Phone</th><th>Group</th><th>Agent</th><th>Status</th><th>Tries</th><th>Last call</th></tr>
+  @foreach($leads as $l)
+  <tr><td><input class="lc" type="checkbox" name="ids[]" value="{{ $l->id }}"></td><td><a class="text-indigo-600" href="/leads/{{ $l->id }}">{{ $l->name ?: '—' }}</a></td><td>{{ $l->phone }}</td><td>{{ $l->group->name ?? '' }}</td><td>{{ $l->agent->name ?? '—' }}</td>
+  <td><span class="badge">{{ \App\Models\Lead::STATUSES[$l->status] ?? $l->status }}</span></td><td>{{ $l->attempts }}</td><td>{{ $l->last_called_at?->diffForHumans() }}</td></tr>
+  @endforeach
+  </table>
+</form>
+<div class="mt-3">{{ $leads->links() }}</div>
+@endsection
