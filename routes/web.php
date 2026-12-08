@@ -75,6 +75,7 @@ Route::middleware('role:admin,manager')->group(function () {
     });
     Route::middleware('perm:leads')->group(function () {
         Route::get('/leads/upload', [C\LeadController::class, 'uploadForm']);
+        Route::get('/leads/products', [C\LeadController::class, 'numberProducts']);
         Route::post('/leads/upload', [C\LeadController::class, 'upload']);
         Route::delete('/lead-groups/{group}', [C\LeadController::class, 'destroyGroup']);
         Route::post('/lead-groups/{group}/copy', [C\LeadController::class, 'copyGroup']);

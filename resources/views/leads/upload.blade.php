@@ -9,6 +9,9 @@
   <div><label class="lbl">Product for this group</label><select class="inp" name="product_id"><option value="">—</option>@foreach($products as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></div>
   <div><label class="lbl">File (Excel .xlsx / .csv / .txt)</label><input class="inp" type="file" name="file" accept=".xlsx,.csv,.txt"></div>
 </div>
+<div><div class="lbl">Also use the same numbers for other products (optional)</div>
+  <div class="grid sm:grid-cols-3 gap-2">@foreach($products as $p)<label class="flex items-center gap-2 p-2 border rounded-lg text-sm"><input type="checkbox" name="extra_products[]" value="{{ $p->id }}"> {{ $p->name }}</label>@endforeach</div>
+  <div class="text-xs text-slate-500 mt-1">A separate list is made for each ticked product (name → product), so each one can go to different agents.</div></div>
 <div><label class="lbl">…or paste numbers (one per line: <code>name, phone, address</code> or only phone)</label><textarea class="inp font-mono" rows="6" name="numbers"></textarea></div>
 <div><label class="lbl">Note</label><input class="inp" name="note"></div>
 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_duplicate" value="1"> Allow duplicate numbers (default: a number already uploaded for the same product is skipped)</label>

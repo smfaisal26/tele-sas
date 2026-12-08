@@ -87,7 +87,17 @@ class LeadController extends Controller
             $added++;
         }
         foreach (array_chunk($batch, 500) as $chunk) Lead::insert($chunk);
-        return redirect('/leads?group=' . $group->id)->with('ok', "Added: $added, Duplicate skipped: $dup, Blacklist: $blocked, Invalid: $bad");
+        $msg = "Added: $added, Duplicate skipped: $dup, Blacklist: $blocked, Invalid: $bad";
+        // same numbers also for other products (one list per product)
+        if ($added && $r->extra_products) {
+            $extras = Product::where('company_id', $cid)->whereIn('id', (array) $r->extra_products)
+                ->when($group->product_id, fn ($q) => $q->where('id', '!=', $group->product_id))->get();
+            foreach ($extras as $prod) {
+                [$copy, $n] = $this->copyInto($group, $prod, null, $group->name . ' → ' . $prod->name);
+                $msg .= " | {$prod->name}: $n";
+            }
+        }
+        return redirect('/leads?group=' . $group->id)->with('ok', $msg);
     }
 
     /** phones already in any list of this product (null product = lists without product) */
@@ -98,16 +108,11 @@ class LeadController extends Controller
         return Lead::whereIn('lead_group_id', $groupIds)->pluck('phone')->flip();
     }
 
-    /** Use the same list for another product: copies numbers into a new list for that product */
-    public function copyGroup(Request $r, LeadGroup $group)
+    /** copy numbers of a list into a new list for another product. returns [newGroup|null, added, skipped] */
+    protected function copyInto(LeadGroup $group, Product $product, ?string $which = null, ?string $name = null): array
     {
-        abort_if((int) $group->company_id !== (int) $this->cid(), 404);
-        $r->validate(['product_id' => 'required|exists:products,id', 'which' => 'nullable|in:all,no_order,interested,no_answer']);
-        $cid = $this->cid();
-        $product = \App\Models\Product::where('company_id', $cid)->findOrFail($r->product_id);
-        if ((int) $product->id === (int) $group->product_id) return back()->with('err', 'This list is already for ' . $product->name);
-        @set_time_limit(0);
-
+        $cid = $group->company_id;
+        $r = (object) ['which' => $which, 'name' => $name];
         $new = LeadGroup::create(['company_id' => $cid, 'product_id' => $product->id,
             'name' => $r->name ?: $group->name . ' → ' . $product->name, 'note' => 'Copied from: ' . $group->name]);
         $existing = $this->phonesForProduct($cid, $product->id);
@@ -128,8 +133,46 @@ class LeadController extends Controller
             foreach (array_chunk($batch, 500) as $c) Lead::insert($c);
             $added += count($batch);
         });
+        if ($added === 0) { $new->delete(); $new = null; }
+        return [$new, $added, $skipped];
+    }
+
+    /** which number is in which product(s) */
+    public function numberProducts(Request $r)
+    {
+        $cid = $this->cid();
+        $products = Product::where('company_id', $cid)->pluck('name', 'id');
+        $groups = LeadGroup::where('company_id', $cid)->pluck('product_id', 'id');
+        $q = Lead::where('leads.company_id', $cid)->join('lead_groups', 'lead_groups.id', '=', 'leads.lead_group_id')
+            ->selectRaw('leads.phone, max(leads.name) as name, count(distinct coalesce(lead_groups.product_id, 0)) as pc, group_concat(distinct coalesce(lead_groups.product_id, 0)) as pids')
+            ->groupBy('leads.phone');
+        if ($r->phone) $q->where('leads.phone', 'like', '%' . preg_replace('/\D/', '', $r->phone) . '%');
+        if ($r->product) $q->havingRaw('sum(case when lead_groups.product_id = ? then 1 else 0 end) > 0', [(int) $r->product]);
+        if ($r->multi) $q->havingRaw('count(distinct coalesce(lead_groups.product_id, 0)) > 1');
+        $rows = $q->orderByDesc('pc')->orderBy('leads.phone')->paginate(100)->withQueryString();
+        // details per phone on this page: product -> agent/status
+        $detail = Lead::where('company_id', $cid)->whereIn('phone', $rows->pluck('phone'))->with('agent:id,name')
+            ->get(['phone', 'lead_group_id', 'assigned_to', 'status'])->groupBy('phone');
+        $stats = [
+            'numbers' => Lead::where('company_id', $cid)->distinct()->count('phone'),
+            'multi' => \DB::query()->fromSub(Lead::where('leads.company_id', $cid)->join('lead_groups', 'lead_groups.id', '=', 'leads.lead_group_id')
+                ->selectRaw('leads.phone')->groupBy('leads.phone')->havingRaw('count(distinct coalesce(lead_groups.product_id, 0)) > 1'), 'x')->count(),
+        ];
+        return view('leads.products', compact('rows', 'products', 'groups', 'detail', 'stats'));
+    }
+
+    /** Use the same list for another product: copies numbers into a new list for that product */
+    public function copyGroup(Request $r, LeadGroup $group)
+    {
+        abort_if((int) $group->company_id !== (int) $this->cid(), 404);
+        $r->validate(['product_id' => 'required|exists:products,id', 'which' => 'nullable|in:all,no_order,interested,no_answer']);
+        $cid = $this->cid();
+        $product = \App\Models\Product::where('company_id', $cid)->findOrFail($r->product_id);
+        if ((int) $product->id === (int) $group->product_id) return back()->with('err', 'This list is already for ' . $product->name);
+        @set_time_limit(0);
+
+        [$new, $added, $skipped] = $this->copyInto($group, $product, $r->which, $r->name);
         if ($added === 0) {
-            $new->delete();
             return back()->with('err', "No new numbers: all $skipped numbers are already in a {$product->name} list or blacklisted.");
         }
         return redirect('/leads?group=' . $new->id)->with('ok', "New list \"{$new->name}\" created for {$product->name}: $added numbers" . ($skipped ? " ($skipped skipped: already in this product / blacklisted)" : '') . '. Now assign them to agents.');
