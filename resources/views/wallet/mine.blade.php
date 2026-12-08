@@ -5,7 +5,8 @@
   <div class="card p-5"><div class="text-sm text-slate-500">Balance</div><div class="text-3xl font-bold text-green-700">৳{{ number_format(auth()->user()->wallet, 2) }}</div></div>
   <form method="post" action="/wallet/withdraw" class="card p-5 md:col-span-2 flex flex-wrap gap-2 items-end">@csrf
     <div><label class="lbl">Amount</label><input class="inp" type="number" name="amount" required></div>
-    <div><label class="lbl">Method (bKash/Nagad number)</label><input class="inp" name="method" required></div>
+    <div><label class="lbl">Payment method</label>@if($methods)<select class="inp" name="method" required><option value="">Select</option>@foreach($methods as $m)<option @selected(old('method')==$m)>{{ $m }}</option>@endforeach</select>@else<input class="inp" name="method" placeholder="bKash / Nagad" required>@endif</div>
+    <div><label class="lbl">Account / number</label><input class="inp" name="account" value="{{ old('account') }}" placeholder="01XXXXXXXXX" required></div>
     <button class="btn">Request withdraw</button></form>
 </div>
 <div class="grid md:grid-cols-3 gap-4">

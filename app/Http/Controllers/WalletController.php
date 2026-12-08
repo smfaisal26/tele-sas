@@ -14,14 +14,18 @@ class WalletController extends Controller
         $u = auth()->user();
         $tx = WalletTransaction::where('user_id', $u->id)->latest()->paginate(50);
         $withdraws = WithdrawRequest::where('user_id', $u->id)->latest()->limit(20)->get();
-        return view('wallet.mine', compact('tx', 'withdraws'));
+        $methods = $u->company?->setting('payment_methods', []) ?? [];
+        return view('wallet.mine', compact('tx', 'withdraws', 'methods'));
     }
 
     public function requestWithdraw(Request $r)
     {
         $u = auth()->user();
-        $r->validate(['amount' => 'required|numeric|min:1|max:' . $u->wallet, 'method' => 'required']);
-        WithdrawRequest::create(['company_id' => $u->company_id, 'user_id' => $u->id, 'amount' => $r->amount, 'method' => $r->method]);
+        $methods = $u->company?->setting('payment_methods', []) ?? [];
+        $r->validate(['amount' => 'required|numeric|min:1|max:' . $u->wallet,
+            'method' => $methods ? ['required', \Illuminate\Validation\Rule::in($methods)] : 'required', 'account' => 'required|max:60']);
+        WithdrawRequest::create(['company_id' => $u->company_id, 'user_id' => $u->id, 'amount' => $r->amount,
+            'method' => mb_substr($r->method . ' — ' . $r->account, 0, 190)]);
         return back()->with('ok', 'Withdraw request sent');
     }
 
@@ -30,7 +34,23 @@ class WalletController extends Controller
         $cid = auth()->user()->company_id;
         $users = User::where('company_id', $cid)->whereIn('role', ['agent', 'team_leader'])->orderByDesc('wallet')->get();
         $requests = WithdrawRequest::where('company_id', $cid)->with('user')->latest()->paginate(30);
-        return view('wallet.admin', compact('users', 'requests'));
+        $methods = auth()->user()->company->setting('payment_methods', []);
+        return view('wallet.admin', compact('users', 'requests', 'methods'));
+    }
+
+    /** admin: add / remove withdraw payment methods (bKash, Nagad, Bank…) */
+    public function methods(Request $r)
+    {
+        $c = auth()->user()->company;
+        $list = $c->setting('payment_methods', []);
+        if ($r->remove !== null) $list = array_values(array_diff($list, [$r->remove]));
+        else {
+            $r->validate(['name' => 'required|max:60']);
+            if (!in_array(trim($r->name), $list)) $list[] = trim($r->name);
+        }
+        $c->settings = array_merge($c->settings ?? [], ['payment_methods' => $list]);
+        $c->save();
+        return back()->with('ok', 'Payment methods updated');
     }
 
     public function decide(Request $r, WithdrawRequest $req)

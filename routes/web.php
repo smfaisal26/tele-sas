@@ -102,6 +102,7 @@ Route::middleware('role:admin,manager')->group(function () {
         Route::get('/login-history', [C\UserController::class, 'logins']);
         Route::get('/wallets', [C\WalletController::class, 'admin']);
         Route::post('/wallets/bonus', [C\WalletController::class, 'bonus']);
+        Route::post('/wallets/methods', [C\WalletController::class, 'methods']);
         Route::post('/withdraws/{req}', [C\WalletController::class, 'decide']);
     });
     Route::middleware('perm:settings')->group(function () {
