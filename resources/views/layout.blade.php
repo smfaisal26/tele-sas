@@ -62,7 +62,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
         <form method="post" action="/logout">@csrf<button class="btn btn-gray btn-sm">{{ session('impersonator') ? 'Back to Super' : 'Logout' }}</button></form>
       </div>
     </header>
-    <main class="p-4 max-w-7xl mx-auto">
+    <main class="p-4 @hasSection('wide') max-w-none @else max-w-7xl @endif mx-auto">
       @if(!$u->isSuper() && $u->company && in_array($u->role, ['admin','manager']) && !is_null($u->company->daysLeft()) && $u->company->daysLeft() <= 7)
         <div class="mb-3 p-3 rounded-lg bg-amber-50 text-amber-900 border border-amber-200">⏳ Your package ({{ $u->company->plan }}) expires on {{ $u->company->expires_at->format('d M Y') }} — {{ $u->company->daysLeft() }} day(s) left. Please renew to keep using the software.</div>
       @endif

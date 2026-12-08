@@ -1,5 +1,6 @@
 @extends('layout')
 @section('title', 'Upload leads')
+@section('wide', '1')
 @section('content')
 <form method="post" enctype="multipart/form-data" action="/leads/upload" class="card p-5 max-w-3xl space-y-4">
 @csrf
@@ -19,7 +20,7 @@
 <button class="btn">Upload</button>
 </form>
 
-<div class="card mt-5 overflow-x-auto max-w-5xl">
+<div class="card mt-5 overflow-x-auto w-full">
   <div class="p-3 border-b flex justify-between items-center">
     <div class="font-semibold">📋 Uploaded lists ({{ $groups->count() }})</div>
     <div class="text-sm text-slate-500">Total numbers: <b>{{ number_format($groups->sum('leads_count')) }}</b></div>
