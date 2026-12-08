@@ -34,7 +34,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
       @if($u->isSuper())
         @php($links = ['/super' => '🏢 Companies', '/super/companies/create' => '+ New Company', '/super/plans' => '📦 Packages', '/super/payments' => '💳 Payments'])
       @elseif($u->isAgent())
-        @php($links = ['/dialer' => '📞 Dialer', '/dialer/followups' => '⏰ Follow-ups', '/dialer/orders' => '📦 My Orders', '/wallet' => '💰 Wallet'])
+        @php($links = ['/dialer/dashboard' => '📊 Dashboard', '/dialer' => '📞 Dialer', '/dialer/followups' => '⏰ Follow-ups', '/dialer/orders' => '📦 My Orders', '/wallet' => '💰 Wallet'])
       @else
         @php($links['/dashboard'] = '📊 Dashboard')
         @php($links['/team/live'] = '🟢 Live Monitor')

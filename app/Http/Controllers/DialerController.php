@@ -47,22 +47,45 @@ class DialerController extends Controller
         $lead = $this->nextLead();
         $lead?->load('calls.agent', 'group.product');
         $orders = $lead ? Order::where('company_id', $me->company_id)->where('phone', $lead->phone)->with('items')->latest()->get() : collect();
-        $today = now()->startOfDay();
-        $stats = [
-            'Today Calls' => CallLog::where('agent_id', $me->id)->where('created_at', '>=', $today)->count(),
-            'Today Orders' => Order::where('agent_id', $me->id)->where('created_at', '>=', $today)->count(),
-            'Pending Leads' => $me->limitLeads(Lead::where('assigned_to', $me->id))->whereIn('status', ['new', ...Lead::RETRY])->count(),
-            'Follow-ups Due' => $me->limitLeads(Lead::where('assigned_to', $me->id))->whereIn('status', Lead::FOLLOW)->where('callback_at', '<=', now()->endOfDay())->count(),
-            'Delivered' => Order::where('agent_id', $me->id)->where('status', 'delivered')->count(),
-            'Wallet' => '৳' . number_format($me->wallet, 0),
-        ];
         $autoAllowed = $company->hasFeature('auto_dialer') && $company->setting('dialer_allowed', true);
         $auto = $autoAllowed && session('auto_dial', false);
         $gap = (int) $company->setting('dialer_gap', 5);
         $mask = $company->setting('mask_phone', true);
         $products = Product::where('company_id', $me->company_id)->where('active', true)
             ->when($me->productScope(), fn ($q, $ids) => $q->whereIn('id', $ids))->get();
-        return view('dialer.index', compact('lead', 'orders', 'stats', 'auto', 'autoAllowed', 'gap', 'mask', 'products', 'company'));
+        return view('dialer.index', compact('lead', 'orders', 'auto', 'autoAllowed', 'gap', 'mask', 'products', 'company'));
+    }
+
+    /** agent's own dashboard */
+    public function dashboard()
+    {
+        $me = $this->me();
+        $today = now()->startOfDay(); $month = now()->startOfMonth();
+        $leads = fn () => $me->limitLeads(Lead::where('assigned_to', $me->id));
+        $orders = fn () => Order::where('agent_id', $me->id);
+        $earn = fn ($from) => (float) \App\Models\WalletTransaction::where('user_id', $me->id)->where('type', '!=', 'withdraw')->where('created_at', '>=', $from)->sum('amount');
+        $stats = [
+            'Today Calls' => CallLog::where('agent_id', $me->id)->where('created_at', '>=', $today)->count(),
+            'Today Orders' => $orders()->where('created_at', '>=', $today)->count(),
+            'Today Sales' => '৳' . number_format($orders()->where('created_at', '>=', $today)->whereNotIn('status', ['cancelled'])->sum('total')),
+            'Today Commission' => '৳' . number_format($earn($today)),
+            'Pending Leads' => $leads()->whereIn('status', ['new', ...Lead::RETRY])->count(),
+            'Follow-ups Due' => $leads()->whereIn('status', Lead::FOLLOW)->where('callback_at', '<=', now()->endOfDay())->count(),
+            'This Month Calls' => CallLog::where('agent_id', $me->id)->where('created_at', '>=', $month)->count(),
+            'This Month Orders' => $orders()->where('created_at', '>=', $month)->count(),
+            'This Month Sales' => '৳' . number_format($orders()->where('created_at', '>=', $month)->whereNotIn('status', ['cancelled'])->sum('total')),
+            'This Month Commission' => '৳' . number_format($earn($month)),
+            'Total Orders' => $orders()->count(),
+            'Delivered' => $orders()->where('status', 'delivered')->count(),
+            'Returned / Cancelled' => $orders()->whereIn('status', ['returned', 'cancelled'])->count(),
+            'Total Leads' => $leads()->count(),
+            'Wallet' => '৳' . number_format($me->wallet, 0),
+        ];
+        $todayCalls = CallLog::where('agent_id', $me->id)->where('created_at', '>=', $today)
+            ->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status');
+        $talk = (int) CallLog::where('agent_id', $me->id)->where('created_at', '>=', $today)->sum('duration');
+        $recent = $orders()->with('items')->latest()->take(5)->get();
+        return view('dialer.dashboard', compact('stats', 'todayCalls', 'talk', 'recent'));
     }
 
     /** one-tap call: hides number in page, redirects phone to the dialer */

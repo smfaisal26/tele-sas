@@ -1,7 +1,6 @@
 @extends('layout')
 @section('title', 'Dialer')
 @section('content')
-@include('partials.stats')
 @php($me = auth()->user())
 <div class="card p-3 mb-4 flex flex-wrap items-center gap-3">
   <div class="text-sm">My status: <span class="badge">{{ $me->live_status }}</span></div>
