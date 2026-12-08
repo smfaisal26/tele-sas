@@ -50,6 +50,12 @@ class UserController extends Controller
             'team_leader_id' => ['nullable', Rule::exists('users', 'id')->where('company_id', auth()->user()->company_id)->where('role', 'team_leader')], 'password' => $user->exists ? 'nullable|min:6' : 'required|min:6',
         ]);
         if (empty($d['password'])) unset($d['password']);
+        $company = auth()->user()->company;
+        $becomesActiveAgent = $d['role'] === 'agent' && $r->boolean('active') && !($user->exists && $user->role === 'agent' && $user->active);
+        if ($becomesActiveAgent && $company->agentLimit() > 0
+            && User::where('company_id', $company->id)->where('role', 'agent')->where('active', true)->count() >= $company->agentLimit()) {
+            return back()->withInput()->with('err', "Your package allows {$company->agentLimit()} active agents. Please upgrade the package.");
+        }
         $d['company_id'] = auth()->user()->company_id;
         $d['permissions'] = auth()->user()->isAdmin() ? array_values(array_intersect($r->input('permissions', []), array_keys(User::PERMS))) : ($user->permissions ?? []);
         if ($d['role'] !== 'agent') $d['team_leader_id'] = null;
@@ -62,6 +68,11 @@ class UserController extends Controller
     {
         $this->own($user);
         abort_if($user->id === auth()->id(), 400);
+        $company = auth()->user()->company;
+        if (!$user->active && $user->role === 'agent' && $company->agentLimit() > 0
+            && User::where('company_id', $company->id)->where('role', 'agent')->where('active', true)->count() >= $company->agentLimit()) {
+            return back()->with('err', "Package limit: {$company->agentLimit()} active agents");
+        }
         $user->update(['active' => !$user->active]);
         return back()->with('ok', $user->active ? 'Activated' : 'Blocked');
     }

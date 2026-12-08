@@ -18,6 +18,12 @@ Route::middleware('role:super_admin')->prefix('super')->group(function () {
     Route::put('/companies/{company}', [C\SuperController::class, 'update']);
     Route::post('/companies/{company}/toggle', [C\SuperController::class, 'toggle']);
     Route::post('/companies/{company}/login', [C\SuperController::class, 'loginAs']);
+    Route::post('/companies/{company}/renew', [C\SuperController::class, 'renew']);
+    Route::get('/plans', [C\SuperController::class, 'plans']);
+    Route::post('/plans', [C\SuperController::class, 'savePlan']);
+    Route::get('/plans/{plan}/edit', [C\SuperController::class, 'editPlan']);
+    Route::put('/plans/{plan}', [C\SuperController::class, 'savePlan']);
+    Route::get('/payments', [C\SuperController::class, 'payments']);
 });
 
 Route::middleware('role')->group(function () {

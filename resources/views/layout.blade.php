@@ -32,7 +32,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
     <nav class="p-2 text-sm space-y-0.5">
       @php($links = [])
       @if($u->isSuper())
-        @php($links = ['/super' => 'Companies', '/super/companies/create' => '+ New Company'])
+        @php($links = ['/super' => '🏢 Companies', '/super/companies/create' => '+ New Company', '/super/plans' => '📦 Packages', '/super/payments' => '💳 Payments'])
       @elseif($u->isAgent())
         @php($links = ['/dialer' => '📞 Dialer', '/dialer/followups' => '⏰ Follow-ups', '/dialer/orders' => '📦 My Orders', '/wallet' => '💰 Wallet'])
       @else
@@ -63,6 +63,9 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
       </div>
     </header>
     <main class="p-4 max-w-7xl mx-auto">
+      @if(!$u->isSuper() && $u->company && in_array($u->role, ['admin','manager']) && !is_null($u->company->daysLeft()) && $u->company->daysLeft() <= 7)
+        <div class="mb-3 p-3 rounded-lg bg-amber-50 text-amber-900 border border-amber-200">⏳ Your package ({{ $u->company->plan }}) expires on {{ $u->company->expires_at->format('d M Y') }} — {{ $u->company->daysLeft() }} day(s) left. Please renew to keep using the software.</div>
+      @endif
       @if(session('ok'))<div class="mb-3 p-3 rounded-lg bg-green-50 text-green-800 border border-green-200">{{ session('ok') }}</div>@endif
       @if(session('err'))<div class="mb-3 p-3 rounded-lg bg-red-50 text-red-800 border border-red-200">{{ session('err') }}</div>@endif
       @if($errors->any())<div class="mb-3 p-3 rounded-lg bg-red-50 text-red-800 border border-red-200">{{ implode(' • ', $errors->all()) }}</div>@endif

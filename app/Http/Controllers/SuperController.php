@@ -4,37 +4,60 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Models\Order;
+use App\Models\Plan;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class SuperController extends Controller
 {
     public function index()
     {
-        $companies = Company::withCount('users')->latest()->get();
+        $companies = Company::withCount(['users', 'users as agents_count' => fn ($q) => $q->where('role', 'agent')])
+            ->with('admin')->latest()->get();
         $stats = [
             'Companies' => $companies->count(),
             'Active' => $companies->where('active', true)->count(),
+            'Expiring (7 days)' => $companies->filter(fn ($c) => $c->daysLeft() !== null && $c->daysLeft() >= 0 && $c->daysLeft() <= 7)->count(),
+            'Expired' => $companies->filter(fn ($c) => $c->daysLeft() !== null && $c->daysLeft() < 0)->count(),
             'Users' => User::where('role', '!=', 'super_admin')->count(),
             'Orders (all)' => Order::count(),
+            'Income this month' => '৳' . number_format(Subscription::where('created_at', '>=', now()->startOfMonth())->sum('amount')),
+            'Total income' => '৳' . number_format(Subscription::sum('amount')),
         ];
         return view('super.index', compact('companies', 'stats'));
     }
 
-    public function create() { return view('super.form', ['company' => new Company(['features' => array_fill_keys(array_keys(Company::FEATURES), true)])]); }
-    public function edit(Company $company) { return view('super.form', compact('company')); }
+    public function create()
+    {
+        return view('super.form', ['company' => new Company(['features' => array_fill_keys(array_keys(Company::FEATURES), true)]),
+            'plans' => Plan::where('active', true)->get()]);
+    }
+
+    public function edit(Company $company)
+    {
+        $company->load('admin', 'subscriptions');
+        return view('super.form', ['company' => $company, 'plans' => Plan::orderBy('price')->get()]);
+    }
 
     public function store(Request $r)
     {
         $d = $r->validate([
-            'name' => 'required', 'phone' => 'nullable', 'plan' => 'nullable', 'expires_at' => 'nullable|date',
+            'name' => 'required', 'phone' => 'nullable', 'plan_id' => 'nullable|exists:plans,id', 'expires_at' => 'nullable|date',
+            'max_agents' => 'nullable|integer|min:0', 'amount' => 'nullable|numeric|min:0', 'method' => 'nullable',
             'admin_name' => 'required', 'admin_email' => 'required|email|unique:users,email', 'admin_password' => 'required|min:6',
         ]);
         $c = Company::create([
-            'name' => $d['name'], 'phone' => $d['phone'] ?? null, 'plan' => $d['plan'] ?? 'basic', 'expires_at' => $d['expires_at'] ?? null,
-            'features' => $this->features($r), 'settings' => ['mask_phone' => true, 'dialer_gap' => 5, 'auto_send_courier' => false],
+            'name' => $d['name'], 'phone' => $d['phone'] ?? null, 'plan' => 'custom', 'expires_at' => $d['expires_at'] ?? null,
+            'max_agents' => $d['max_agents'] ?? 0, 'features' => $this->features($r),
+            'settings' => ['mask_phone' => true, 'dialer_gap' => 5, 'dialer_allowed' => true, 'auto_send_courier' => false],
         ]);
+        if (!empty($d['plan_id'])) {
+            $plan = Plan::find($d['plan_id']);
+            $c->applyPlan($plan, (float) ($d['amount'] ?? $plan->price), $d['method'] ?? null, 'First subscription');
+        }
         User::create(['company_id' => $c->id, 'name' => $d['admin_name'], 'email' => $d['admin_email'],
             'password' => $d['admin_password'], 'role' => 'admin']);
         return redirect('/super')->with('ok', 'Company created');
@@ -42,9 +65,34 @@ class SuperController extends Controller
 
     public function update(Request $r, Company $company)
     {
-        $d = $r->validate(['name' => 'required', 'phone' => 'nullable', 'plan' => 'nullable', 'expires_at' => 'nullable|date']);
-        $company->update($d + ['features' => $this->features($r), 'active' => $r->boolean('active')]);
+        $admin = $company->admin;
+        $d = $r->validate([
+            'name' => 'required', 'phone' => 'nullable', 'expires_at' => 'nullable|date', 'max_agents' => 'nullable|integer|min:0',
+            'admin_name' => 'nullable', 'admin_email' => ['nullable', 'email', Rule::unique('users', 'email')->ignore($admin?->id)],
+            'admin_password' => 'nullable|min:6',
+        ]);
+        $company->update([
+            'name' => $d['name'], 'phone' => $d['phone'] ?? null, 'expires_at' => $d['expires_at'] ?? null,
+            'max_agents' => $d['max_agents'] ?? 0, 'features' => $this->features($r), 'active' => $r->boolean('active'),
+        ]);
+        // company admin login (email / password)
+        if ($admin) {
+            $u = array_filter(['name' => $d['admin_name'] ?? null, 'email' => $d['admin_email'] ?? null]);
+            if (!empty($d['admin_password'])) $u['password'] = $d['admin_password'];
+            if ($u) $admin->update($u);
+        } elseif (!empty($d['admin_email']) && !empty($d['admin_password'])) {
+            User::create(['company_id' => $company->id, 'name' => $d['admin_name'] ?: 'Admin', 'email' => $d['admin_email'],
+                'password' => $d['admin_password'], 'role' => 'admin']);
+        }
         return redirect('/super')->with('ok', 'Company updated');
+    }
+
+    public function renew(Request $r, Company $company)
+    {
+        $d = $r->validate(['plan_id' => 'required|exists:plans,id', 'amount' => 'nullable|numeric|min:0', 'method' => 'nullable', 'note' => 'nullable']);
+        $plan = Plan::find($d['plan_id']);
+        $s = $company->applyPlan($plan, (float) ($d['amount'] ?? $plan->price), $d['method'] ?? null, $d['note'] ?? null);
+        return back()->with('ok', "{$plan->name} activated till " . $s->ends_at->format('d M Y'));
     }
 
     protected function features(Request $r): array
@@ -62,12 +110,39 @@ class SuperController extends Controller
 
     public function loginAs(Company $company)
     {
-        $admin = $company->users()->where('role', 'admin')->first();
+        $admin = $company->admin;
         if (!$admin) return back()->with('err', 'No admin user');
         $me = auth()->id();
         Auth::login($admin);
         request()->session()->regenerate();
         session(['impersonator' => $me]);
         return redirect('/dashboard');
+    }
+
+    // ---- subscription packages ----
+    public function plans()
+    {
+        return view('super.plans', ['plans' => Plan::withCount('companies')->orderBy('price')->get(), 'plan' => new Plan(['duration_days' => 30, 'features' => array_fill_keys(array_keys(Company::FEATURES), true)])]);
+    }
+
+    public function editPlan(Plan $plan)
+    {
+        return view('super.plans', ['plans' => Plan::withCount('companies')->orderBy('price')->get(), 'plan' => $plan]);
+    }
+
+    public function savePlan(Request $r, ?Plan $plan = null)
+    {
+        $d = $r->validate(['name' => 'required', 'price' => 'required|numeric|min:0', 'duration_days' => 'required|integer|min:1',
+            'max_agents' => 'nullable|integer|min:0', 'description' => 'nullable']);
+        $d['max_agents'] = $d['max_agents'] ?? 0;
+        $d['features'] = $this->features($r);
+        $d['active'] = $r->boolean('active');
+        $plan = $plan && $plan->exists ? tap($plan)->update($d) : Plan::create($d);
+        return redirect('/super/plans')->with('ok', 'Package saved');
+    }
+
+    public function payments()
+    {
+        return view('super.payments', ['rows' => Subscription::with('company')->latest()->paginate(50)]);
     }
 }

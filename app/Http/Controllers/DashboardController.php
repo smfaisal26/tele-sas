@@ -28,6 +28,10 @@ class DashboardController extends Controller
         $stats = [
             'Today Calls' => (clone $calls)->where('created_at', '>=', $today)->count(),
             'Today Orders' => (clone $orders)->where('created_at', '>=', $today)->count(),
+            'Today Order Amount' => '৳' . number_format((clone $orders)->where('created_at', '>=', $today)->whereNotIn('status', ['cancelled'])->sum('total')),
+            'This Month Amount' => '৳' . number_format((clone $orders)->where('created_at', '>=', now()->startOfMonth())->whereNotIn('status', ['cancelled'])->sum('total')),
+            'Total Orders' => (clone $orders)->count(),
+            'Total Order Amount' => '৳' . number_format((clone $orders)->whereNotIn('status', ['cancelled'])->sum('total')),
             'New Orders' => $byStatus['new']->c ?? 0,
             'Ready to Ship' => $byStatus['ready']->c ?? 0,
             'Delivered' => $delivered,
