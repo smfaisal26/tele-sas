@@ -17,6 +17,7 @@ class AuthController extends Controller
             return back()->withErrors(['email' => 'Wrong email or password'])->onlyInput('email');
         }
         $r->session()->regenerate();
+        $r->session()->forget('impersonator'); // a fresh login never returns to a super admin
         LoginHistory::create(['user_id' => auth()->id(), 'ip' => $r->ip(), 'agent' => substr((string) $r->userAgent(), 0, 250)]);
         return redirect('/dashboard');
     }
@@ -28,7 +29,11 @@ class AuthController extends Controller
         Auth::logout();
         $r->session()->invalidate();
         $r->session()->regenerateToken();
-        if ($back) { Auth::loginUsingId($back); return redirect('/super'); }
+        if ($back && \App\Models\User::where('id', $back)->where('role', 'super_admin')->where('active', true)->exists()) {
+            Auth::loginUsingId($back);
+            $r->session()->regenerate();
+            return redirect('/super');
+        }
         return redirect('/login');
     }
 }

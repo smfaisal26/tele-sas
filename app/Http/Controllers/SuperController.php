@@ -66,6 +66,7 @@ class SuperController extends Controller
         if (!$admin) return back()->with('err', 'No admin user');
         $me = auth()->id();
         Auth::login($admin);
+        request()->session()->regenerate();
         session(['impersonator' => $me]);
         return redirect('/dashboard');
     }
