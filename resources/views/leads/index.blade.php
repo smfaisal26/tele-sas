@@ -25,7 +25,7 @@
 
 <form method="get" class="flex flex-wrap gap-2 mb-3">
   <select class="inp !w-auto" name="group"><option value="">All groups</option>@foreach($groups as $g)<option value="{{ $g->id }}" @selected(request('group')==$g->id)>{{ $g->name }}</option>@endforeach</select>
-  <select class="inp !w-auto" name="status"><option value="">All status</option><option value="new" @selected(request('status')=='new')>New</option>@foreach(\App\Models\Lead::STATUSES as $k => $l)<option value="{{ $k }}" @selected(request('status')==$k)>{{ $l }}</option>@endforeach</select>
+  <select class="inp !w-auto" name="status"><option value="">All status</option><option value="new" @selected(request('status')=='new')>New</option><option value="no_answer_all" @selected(request('status')=='no_answer_all')>Didn't answer (all)</option>@foreach(\App\Models\Lead::STATUSES as $k => $l)<option value="{{ $k }}" @selected(request('status')==$k)>{{ $l }}</option>@endforeach</select>
   <select class="inp !w-auto" name="agent"><option value="">Any agent</option><option value="none" @selected(request('agent')=='none')>Unassigned</option>@foreach($agents as $a)<option value="{{ $a->id }}" @selected(request('agent')==$a->id)>{{ $a->name }}</option>@endforeach</select>
   <input class="inp !w-40" name="phone" value="{{ request('phone') }}" placeholder="Phone">
   <button class="btn btn-gray">Filter</button>

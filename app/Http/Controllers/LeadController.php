@@ -20,7 +20,8 @@ class LeadController extends Controller
         $q = Lead::where('company_id', $this->cid())->with('agent', 'group');
         if ($u->isTL()) $q->whereIn('assigned_to', $u->agents()->pluck('id'));
         if ($r->group) $q->where('lead_group_id', $r->group);
-        if ($r->status) $q->where('status', $r->status);
+        if ($r->status === 'no_answer_all') $q->whereIn('status', Lead::RETRY);
+        elseif ($r->status) $q->where('status', $r->status);
         if ($r->agent) $q->where('assigned_to', $r->agent === 'none' ? null : $r->agent);
         if ($r->phone) $q->where('phone', 'like', '%' . $r->phone . '%');
         $leads = $q->latest('id')->paginate(50)->withQueryString();
@@ -45,6 +46,7 @@ class LeadController extends Controller
             'leads as pending_count' => fn ($q) => $q->whereIn('status', ['new', ...Lead::RETRY]),
             'leads as called_count' => fn ($q) => $q->where('attempts', '>', 0),
             'leads as confirmed_count' => fn ($q) => $q->where('status', 'order_confirmed'),
+            'leads as no_answer_count' => fn ($q) => $q->whereIn('status', Lead::RETRY),
         ])->latest()->get();
         return view('leads.upload', compact('products', 'groups'));
     }
@@ -100,7 +102,7 @@ class LeadController extends Controller
     public function copyGroup(Request $r, LeadGroup $group)
     {
         abort_if($group->company_id !== $this->cid(), 404);
-        $r->validate(['product_id' => 'required|exists:products,id', 'which' => 'nullable|in:all,no_order,interested']);
+        $r->validate(['product_id' => 'required|exists:products,id', 'which' => 'nullable|in:all,no_order,interested,no_answer']);
         $cid = $this->cid();
         $product = \App\Models\Product::where('company_id', $cid)->findOrFail($r->product_id);
         if ($product->id === $group->product_id) return back()->with('err', 'This list is already for ' . $product->name);
@@ -112,6 +114,7 @@ class LeadController extends Controller
         $black = Blacklist::where('company_id', $cid)->pluck('phone')->flip();
         $q = $group->leads()->whereNotIn('status', ['wrong_number']);
         if ($r->which === 'no_order') $q->where('status', '!=', 'order_confirmed');
+        if ($r->which === 'no_answer') $q->whereIn('status', Lead::RETRY); // no answer, busy, switched off, not reachable
         if ($r->which === 'interested') $q->whereIn('status', ['order_confirmed', 'interested', 'call_back']);
         $added = $skipped = 0;
         $q->select('name', 'phone', 'address')->orderBy('id')->chunk(2000, function ($rows) use ($cid, $new, &$existing, $black, &$added, &$skipped) {
