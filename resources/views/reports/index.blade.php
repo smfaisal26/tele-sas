@@ -1,7 +1,9 @@
 @extends('layout')
 @section('title', 'Business reports')
 @section('content')
-@php($tabs = ['products' => '🛍️ Product sales', 'monthly' => '📅 Monthly', 'calls' => '📞 Call report'])
+@php
+$tabs = ['products' => '🛍️ Product sales', 'monthly' => '📅 Monthly', 'calls' => '📞 Call report'];
+@endphp
 <div class="flex flex-wrap gap-1 mb-3">@foreach($tabs as $k => $l)<a href="?tab={{ $k }}" class="btn btn-sm {{ $tab==$k ? '' : 'btn-gray' }}">{{ $l }}</a>@endforeach
   <a href="/team/report" class="btn btn-sm btn-gray">🏆 Agent performance</a></div>
 
@@ -11,18 +13,35 @@
   @else
     <div><label class="lbl">From</label><input class="inp !w-auto" type="date" name="from" value="{{ $from->format('Y-m-d') }}"></div>
     <div><label class="lbl">To</label><input class="inp !w-auto" type="date" name="to" value="{{ $to->format('Y-m-d') }}"></div>
-    <div class="flex gap-1">
-      <a class="btn btn-sm btn-gray" href="?tab={{ $tab }}&from={{ now()->format('Y-m-d') }}&to={{ now()->format('Y-m-d') }}">Today</a>
-      <a class="btn btn-sm btn-gray" href="?tab={{ $tab }}&from={{ now()->subDays(6)->format('Y-m-d') }}&to={{ now()->format('Y-m-d') }}">7 days</a>
-      <a class="btn btn-sm btn-gray" href="?tab={{ $tab }}&from={{ now()->startOfMonth()->format('Y-m-d') }}&to={{ now()->format('Y-m-d') }}">This month</a>
-      <a class="btn btn-sm btn-gray" href="?tab={{ $tab }}&from={{ now()->subMonthNoOverflow()->startOfMonth()->format('Y-m-d') }}&to={{ now()->subMonthNoOverflow()->endOfMonth()->format('Y-m-d') }}">Last month</a>
+    @php
+      $d = fn ($c) => $c->format('Y-m-d');
+      $ranges = [
+        'Today' => [now(), now()],
+        'Yesterday' => [now()->subDay(), now()->subDay()],
+        '7 days' => [now()->subDays(6), now()],
+        '30 days' => [now()->subDays(29), now()],
+        'This month' => [now()->startOfMonth(), now()],
+        'Last month' => [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()],
+        'This year' => [now()->startOfYear(), now()],
+        'Last year' => [now()->subYear()->startOfYear(), now()->subYear()->endOfYear()],
+      ];
+    @endphp
+    <div class="flex flex-wrap gap-1">
+      @foreach($ranges as $label => $rg)
+        <a class="btn btn-sm {{ (!request('range') && $from->format('Y-m-d') === $d($rg[0]) && $to->format('Y-m-d') === $d($rg[1])) ? '' : 'btn-gray' }}" href="?tab={{ $tab }}&from={{ $d($rg[0]) }}&to={{ $d($rg[1]) }}">{{ $label }}</a>
+      @endforeach
+      <a class="btn btn-sm {{ request('range') === 'max' ? '' : 'btn-gray' }}" href="?tab={{ $tab }}&range=max">♾ Maximum</a>
     </div>
   @endif
-  <button class="btn btn-gray">Show</button>
+  @if(request('range'))<input type="hidden" name="range" value="{{ request('range') }}">@endif
+  <button class="btn btn-gray" onclick="this.form.range && this.form.range.remove()">Show</button>
   @if(auth()->user()->hasPerm('export'))<button name="export" value="1" class="btn btn-green">⬇ Download Excel (CSV)</button>@endif
 </form>
 
-@php($rows = $data['rows'])
+@if($tab !== 'monthly')<div class="text-sm text-slate-500 mb-2">Showing: <b>{{ $from->format('d M Y') }}</b> → <b>{{ $to->format('d M Y') }}</b></div>@endif
+@php
+$rows = $data['rows'];
+@endphp
 @if($tab === 'calls')
   <div class="grid lg:grid-cols-3 gap-4 mb-4">
     <div class="card overflow-x-auto"><div class="p-3 font-semibold border-b">Calls by result ({{ $data['total'] }} total)</div>

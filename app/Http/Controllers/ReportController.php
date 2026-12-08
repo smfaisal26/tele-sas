@@ -18,6 +18,12 @@ class ReportController extends Controller
         $cid = auth()->user()->company_id;
         $from = $r->from ? Carbon::parse($r->from)->startOfDay() : now()->startOfMonth();
         $to = $r->to ? Carbon::parse($r->to)->endOfDay() : now()->endOfDay();
+        if ($r->range === 'max') { // everything since the company started
+            $from = Carbon::parse(auth()->user()->company->created_at)->startOfDay();
+            $first = collect([Order::where('company_id', $cid)->min('created_at'), CallLog::where('company_id', $cid)->min('created_at')])->filter()->min();
+            if ($first && Carbon::parse($first)->lt($from)) $from = Carbon::parse($first)->startOfDay();
+            $to = now()->endOfDay();
+        }
         $tab = $r->tab ?? 'products';
 
         $data = match ($tab) {
