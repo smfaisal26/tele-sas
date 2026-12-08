@@ -43,7 +43,8 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
         @if($u->hasPerm('leads')) @php($links['/leads/upload'] = '⬆️ Upload Leads') @php($links['/blacklist'] = '🚫 Blacklist') @endif
         @if($u->hasPerm('products')) @php($links['/products'] = '🛍️ Products') @endif
         @php($links['/team/calls'] = '🎧 Call Logs')
-        @php($links['/team/report'] = '📈 Reports')
+        @if($u->hasPerm('reports')) @php($links['/reports'] = '📊 Business Reports') @endif
+        @php($links['/team/report'] = '🏆 Agent Report')
         @if($u->hasPerm('users')) @php($links['/users'] = '🧑‍💼 Users') @php($links['/wallets'] = '💰 Wallets') @endif
         @if($u->isTL()) @php($links['/wallet'] = '💰 My Wallet') @endif
         @if($u->hasPerm('settings')) @php($links['/settings'] = '⚙️ Settings') @endif

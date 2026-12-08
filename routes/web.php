@@ -96,6 +96,7 @@ Route::middleware('role:admin,manager')->group(function () {
         Route::post('/wallets/bonus', [C\WalletController::class, 'bonus']);
         Route::post('/withdraws/{req}', [C\WalletController::class, 'decide']);
     });
+    Route::get('/reports', [C\ReportController::class, 'index'])->middleware('perm:reports');
     Route::middleware('perm:settings')->group(function () {
         Route::get('/settings', [C\SettingsController::class, 'edit']);
         Route::post('/settings', [C\SettingsController::class, 'update']);
