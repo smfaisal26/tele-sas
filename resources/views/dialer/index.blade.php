@@ -51,11 +51,26 @@
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         @foreach(\App\Models\Lead::STATUSES as $k => $l)
           <label class="border rounded-lg p-2 text-sm cursor-pointer has-[:checked]:bg-indigo-600 has-[:checked]:text-white">
-            <input type="radio" name="status" value="{{ $k }}" class="hidden" required onchange="document.getElementById('cb').classList.toggle('hidden', !['call_back','interested'].includes(this.value))"> {{ $l }}
+            <input type="radio" name="status" value="{{ $k }}" class="hidden" required onchange="showCb(this.value)"> {{ $l }}
           </label>
         @endforeach
       </div>
-      <div id="cb" class="hidden"><label class="lbl">Follow-up date & time</label><input class="inp" type="datetime-local" name="callback_at"></div>
+      <div id="cb" class="hidden p-3 rounded-lg bg-amber-50 space-y-2"><label class="lbl">📅 Follow-up date & time</label>
+        <input class="inp" type="datetime-local" name="callback_at" id="cbAt">
+        <div class="flex flex-wrap gap-1 text-xs">
+          <button type="button" class="btn btn-gray btn-sm" onclick="setCb(1,0)">+1 hour</button>
+          <button type="button" class="btn btn-gray btn-sm" onclick="setCb(0,18)">Today 6 PM</button>
+          <button type="button" class="btn btn-gray btn-sm" onclick="setCb(24,10)">Tomorrow 10 AM</button>
+          <button type="button" class="btn btn-gray btn-sm" onclick="setCb(72,10)">3 days</button>
+          <button type="button" class="btn btn-gray btn-sm" onclick="setCb(168,10)">7 days</button>
+        </div>
+        <div class="text-xs text-slate-500">This number will appear in ⏰ Follow-ups on that date.</div>
+      </div>
+      <script>
+        function showCb(v){ const on = @json(\App\Models\Lead::FOLLOW).includes(v); document.getElementById('cb').classList.toggle('hidden', !on); document.getElementById('cbAt').required = (v === 'follow_up'); }
+        function setCb(h, at){ const d = new Date(); d.setTime(d.getTime() + h*3600e3); if (at) { d.setHours(at, 0, 0, 0); } const p = n => String(n).padStart(2,'0');
+          document.getElementById('cbAt').value = d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes()); }
+      </script>
       <div><label class="lbl">Note</label><textarea class="inp" name="note" rows="2" placeholder="Customer objection, reason, interest…"></textarea></div>
       @if($company->hasFeature('recording'))<div><label class="lbl">Call recording (optional)</label><input class="inp" type="file" name="recording" accept="audio/*"></div>@endif
       <button class="btn w-full justify-center">Save & Next ➜</button>

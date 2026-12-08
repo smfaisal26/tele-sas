@@ -10,10 +10,12 @@ class Lead extends Model
     protected $casts = ['last_called_at' => 'datetime', 'callback_at' => 'datetime'];
 
     public const STATUSES = [
-        'order_confirmed' => 'Order Confirmed', 'interested' => 'Interested', 'call_back' => 'Call Back',
+        'order_confirmed' => 'Order Confirmed', 'follow_up' => 'Follow Up', 'interested' => 'Interested', 'call_back' => 'Call Back',
         'no_answer' => 'No Answer', 'busy' => 'Busy', 'switched_off' => 'Switched Off',
         'wrong_number' => 'Wrong Number', 'not_interested' => 'Not Interested', 'not_reachable' => 'Number Not Reachable',
     ];
+    // statuses that need a follow-up date (shown in Follow-ups list)
+    public const FOLLOW = ['follow_up', 'call_back', 'interested'];
     // statuses that put the lead back into the calling queue
     public const RETRY = ['no_answer', 'busy', 'switched_off', 'not_reachable'];
 

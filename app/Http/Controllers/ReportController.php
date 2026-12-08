@@ -128,7 +128,7 @@ class ReportController extends Controller
     protected function calls(int $cid, $from, $to): array
     {
         $calls = CallLog::where('company_id', $cid)->whereBetween('created_at', [$from, $to])->get(['agent_id', 'status', 'duration', 'created_at']);
-        $connected = ['order_confirmed', 'interested', 'call_back', 'not_interested'];
+        $connected = ['order_confirmed', 'follow_up', 'interested', 'call_back', 'not_interested'];
         $byStatus = collect(Lead::STATUSES)->map(fn ($l, $k) => ['Status' => $l, 'Calls' => $calls->where('status', $k)->count(),
             '%' => $calls->count() ? round($calls->where('status', $k)->count() * 100 / $calls->count(), 1) : 0])->values()->all();
         $agents = User::where('company_id', $cid)->where('role', 'agent')->pluck('name', 'id');

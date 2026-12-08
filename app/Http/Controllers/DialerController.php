@@ -32,7 +32,7 @@ class DialerController extends Controller
         }
         $base = fn () => Lead::where('assigned_to', $me->id);
         $lead = $base()->whereNotNull('callback_at')->where('callback_at', '<=', now())
-                ->whereIn('status', ['call_back', 'interested'])->orderBy('callback_at')->first()
+                ->whereIn('status', Lead::FOLLOW)->orderBy('callback_at')->first()
             ?? $base()->where('status', 'new')->orderByRaw('last_called_at is not null, last_called_at')->orderBy('id')->first()
             ?? $base()->whereIn('status', Lead::RETRY)->where('attempts', '<', 3)
                 ->where('last_called_at', '<', now()->subHour())->orderBy('last_called_at')->first();
@@ -52,7 +52,7 @@ class DialerController extends Controller
             'Today Calls' => CallLog::where('agent_id', $me->id)->where('created_at', '>=', $today)->count(),
             'Today Orders' => Order::where('agent_id', $me->id)->where('created_at', '>=', $today)->count(),
             'Pending Leads' => Lead::where('assigned_to', $me->id)->whereIn('status', ['new', ...Lead::RETRY])->count(),
-            'Follow-ups Due' => Lead::where('assigned_to', $me->id)->whereIn('status', ['call_back', 'interested'])->where('callback_at', '<=', now()->endOfDay())->count(),
+            'Follow-ups Due' => Lead::where('assigned_to', $me->id)->whereIn('status', Lead::FOLLOW)->where('callback_at', '<=', now()->endOfDay())->count(),
             'Delivered' => Order::where('agent_id', $me->id)->where('status', 'delivered')->count(),
             'Wallet' => '৳' . number_format($me->wallet, 0),
         ];
@@ -86,7 +86,7 @@ class DialerController extends Controller
         $this->myLead($lead);
         $d = $r->validate([
             'status' => 'required|in:' . implode(',', array_keys(Lead::STATUSES)),
-            'note' => 'nullable|max:1000', 'callback_at' => 'nullable|date', 'recording' => 'nullable|file|mimes:mp3,m4a,amr,wav,ogg,aac,3gp,mp4,opus,webm',
+            'note' => 'nullable|max:1000', 'callback_at' => 'nullable|date|required_if:status,follow_up', 'recording' => 'nullable|file|mimes:mp3,m4a,amr,wav,ogg,aac,3gp,mp4,opus,webm',
         ]);
         $dur = session('call_started') ? max(0, now()->timestamp - session('call_started')) : 0;
         $rec = null;
@@ -100,7 +100,7 @@ class DialerController extends Controller
         $lead->update([
             'status' => $d['status'] === 'order_confirmed' ? 'interested' : $d['status'],
             'note' => $d['note'] ?? $lead->note, 'attempts' => $lead->attempts + 1, 'last_called_at' => now(),
-            'callback_at' => $d['status'] === 'order_confirmed' ? now() : (in_array($d['status'], ['call_back', 'interested']) ? ($d['callback_at'] ?? now()->addDay()) : null),
+            'callback_at' => $d['status'] === 'order_confirmed' ? now() : (in_array($d['status'], Lead::FOLLOW) ? ($d['callback_at'] ?? now()->addDay()) : null),
         ]);
         session()->forget('call_started');
         $this->me()->forceFill(['live_status' => 'ready'])->save();
@@ -198,9 +198,18 @@ class DialerController extends Controller
 
     public function followups()
     {
-        $leads = Lead::where('assigned_to', $this->me()->id)->whereIn('status', ['call_back', 'interested'])
-            ->orderBy('callback_at')->paginate(50);
-        return view('dialer.followups', compact('leads'));
+        $me = $this->me();
+        $base = fn () => Lead::where('assigned_to', $me->id)->whereIn('status', Lead::FOLLOW);
+        $tab = request('tab', 'today');
+        $q = $base()->with('group');
+        if ($tab === 'today') $q->where('callback_at', '<=', now()->endOfDay());
+        elseif ($tab === 'upcoming') $q->where('callback_at', '>', now()->endOfDay());
+        elseif ($tab === 'date' && request('date')) $q->whereDate('callback_at', request('date'));
+        $leads = $q->orderBy('callback_at')->paginate(50)->withQueryString();
+        $counts = ['today' => $base()->where('callback_at', '<=', now()->endOfDay())->count(),
+            'upcoming' => $base()->where('callback_at', '>', now()->endOfDay())->count(), 'all' => $base()->count()];
+        $mask = $me->company->setting('mask_phone', true);
+        return view('dialer.followups', compact('leads', 'tab', 'counts', 'mask'));
     }
 
     public function callNow(Lead $lead)

@@ -115,7 +115,7 @@ class LeadController extends Controller
         $q = $group->leads()->whereNotIn('status', ['wrong_number']);
         if ($r->which === 'no_order') $q->where('status', '!=', 'order_confirmed');
         if ($r->which === 'no_answer') $q->whereIn('status', Lead::RETRY); // no answer, busy, switched off, not reachable
-        if ($r->which === 'interested') $q->whereIn('status', ['order_confirmed', 'interested', 'call_back']);
+        if ($r->which === 'interested') $q->whereIn('status', ['order_confirmed', ...Lead::FOLLOW]);
         $added = $skipped = 0;
         $q->select('name', 'phone', 'address')->orderBy('id')->chunk(2000, function ($rows) use ($cid, $new, &$existing, $black, &$added, &$skipped) {
             $batch = [];
@@ -144,7 +144,7 @@ class LeadController extends Controller
         $q = Lead::where('company_id', $this->cid());
         if ($r->ids) $q->whereIn('id', $r->ids);
         elseif ($r->group_id) $q->where('lead_group_id', $r->group_id)->whereNull('assigned_to');
-        elseif ($r->from_agent) $q->where('assigned_to', $r->from_agent)->whereIn('status', ['new', 'call_back', 'interested', ...Lead::RETRY]);
+        elseif ($r->from_agent) $q->where('assigned_to', $r->from_agent)->whereIn('status', ['new', ...Lead::FOLLOW, ...Lead::RETRY]);
         else return back()->with('err', 'Select leads, a group or an agent');
         if (auth()->user()->isTL()) $q->where(fn ($w) => $w->whereNull('assigned_to')->orWhereIn('assigned_to', auth()->user()->agents()->pluck('id')));
         $ids = $q->pluck('id');
@@ -158,7 +158,7 @@ class LeadController extends Controller
         $q = Lead::where('company_id', $this->cid())->whereNotNull('assigned_to');
         if ($r->ids) $q->whereIn('id', $r->ids);
         elseif ($r->from_agent) {
-            $q->where('assigned_to', $r->from_agent)->whereIn('status', ['new', 'call_back', 'interested', ...Lead::RETRY]);
+            $q->where('assigned_to', $r->from_agent)->whereIn('status', ['new', ...Lead::FOLLOW, ...Lead::RETRY]);
             if ($r->from_group) $q->where('lead_group_id', $r->from_group);
         } else return back()->with('err', 'Select leads or an agent');
         if (auth()->user()->isTL()) $q->whereIn('assigned_to', auth()->user()->agents()->pluck('id'));
