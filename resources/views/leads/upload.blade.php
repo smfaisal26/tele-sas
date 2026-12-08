@@ -11,7 +11,7 @@
 </div>
 <div><label class="lbl">…or paste numbers (one per line: <code>name, phone, address</code> or only phone)</label><textarea class="inp font-mono" rows="6" name="numbers"></textarea></div>
 <div><label class="lbl">Note</label><input class="inp" name="note"></div>
-<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_duplicate" value="1"> Allow duplicate numbers (default: duplicates are skipped)</label>
+<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_duplicate" value="1"> Allow duplicate numbers (default: a number already uploaded for the same product is skipped)</label>
 <p class="text-xs text-slate-500">Phone column is detected automatically. Blacklisted & invalid numbers are skipped. Numbers like +8801…, 8801…, 1… are auto-fixed to 01….</p>
 <button class="btn">Upload</button>
 </form>
@@ -22,7 +22,7 @@
     <div class="text-sm text-slate-500">Total numbers: <b>{{ number_format($groups->sum('leads_count')) }}</b></div>
   </div>
   <table class="tbl">
-    <tr><th>#</th><th>Name</th><th>Quantity</th><th>Product</th><th>Not assigned</th><th>Called</th><th>Pending</th><th>Orders</th><th>Uploaded</th><th></th></tr>
+    <tr><th>#</th><th>Name</th><th>Quantity</th><th>Product</th><th>Not assigned</th><th>Called</th><th>Pending</th><th>Orders</th><th>Uploaded</th><th class="w-64"></th></tr>
     @forelse($groups as $i => $g)
     <tr>
       <td>{{ $i + 1 }}</td>
@@ -35,6 +35,14 @@
       <td>{{ number_format($g->confirmed_count) }}</td>
       <td class="text-xs whitespace-nowrap">{{ $g->created_at->format('d M Y, h:i A') }}</td>
       <td class="whitespace-nowrap"><a class="btn btn-gray btn-sm" href="/leads?group={{ $g->id }}">View / Assign</a>
+        <details class="inline-block align-top"><summary class="btn btn-sm btn-amber cursor-pointer list-none">➕ Use for other product</summary>
+          <form method="post" action="/lead-groups/{{ $g->id }}/copy" class="mt-1 w-72 card p-3 space-y-2 text-left whitespace-normal">@csrf
+            <div class="text-xs text-slate-500">Same numbers will be copied into a new list for the chosen product. Then assign it to agents.</div>
+            <select class="inp" name="product_id" required><option value="">Select product</option>@foreach($products as $p)@if($p->id !== $g->product_id)<option value="{{ $p->id }}">{{ $p->name }}</option>@endif @endforeach</select>
+            <select class="inp" name="which"><option value="all">All numbers</option><option value="no_order">Only numbers without an order</option><option value="interested">Only ordered / interested customers</option></select>
+            <input class="inp" name="name" placeholder="New list name (optional)">
+            <button class="btn btn-sm w-full justify-center">Create list</button>
+          </form></details>
         @if(auth()->user()->hasPerm('delete'))<form class="inline" method="post" action="/lead-groups/{{ $g->id }}" onsubmit="return confirm('Delete this list and its uncalled numbers?')">@csrf @method('DELETE')<button class="btn btn-red btn-sm">Del</button></form>@endif</td>
     </tr>
     @empty <tr><td colspan="10" class="text-slate-500 p-4">No lists uploaded yet</td></tr>

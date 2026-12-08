@@ -73,6 +73,7 @@ Route::middleware('role:admin,manager')->group(function () {
         Route::get('/leads/upload', [C\LeadController::class, 'uploadForm']);
         Route::post('/leads/upload', [C\LeadController::class, 'upload']);
         Route::delete('/lead-groups/{group}', [C\LeadController::class, 'destroyGroup']);
+        Route::post('/lead-groups/{group}/copy', [C\LeadController::class, 'copyGroup']);
         Route::get('/blacklist', [C\LeadController::class, 'blacklist']);
         Route::post('/blacklist', [C\LeadController::class, 'addBlacklist']);
         Route::delete('/blacklist/{row}', [C\LeadController::class, 'removeBlacklist']);

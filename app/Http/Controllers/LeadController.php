@@ -68,7 +68,8 @@ class LeadController extends Controller
             }
         }
 
-        $existing = Lead::where('company_id', $cid)->pluck('phone')->flip();
+        // a number may be used once per product (same number can be called for different products)
+        $existing = $this->phonesForProduct($cid, $group->product_id);
         $black = Blacklist::where('company_id', $cid)->pluck('phone')->flip();
         $added = $dup = $bad = $blocked = 0;
         $batch = [];
@@ -85,6 +86,50 @@ class LeadController extends Controller
         }
         foreach (array_chunk($batch, 500) as $chunk) Lead::insert($chunk);
         return redirect('/leads?group=' . $group->id)->with('ok', "Added: $added, Duplicate skipped: $dup, Blacklist: $blocked, Invalid: $bad");
+    }
+
+    /** phones already in any list of this product (null product = lists without product) */
+    protected function phonesForProduct(int $cid, ?int $productId)
+    {
+        $groupIds = LeadGroup::where('company_id', $cid)
+            ->when($productId, fn ($q) => $q->where('product_id', $productId), fn ($q) => $q->whereNull('product_id'))->pluck('id');
+        return Lead::whereIn('lead_group_id', $groupIds)->pluck('phone')->flip();
+    }
+
+    /** Use the same list for another product: copies numbers into a new list for that product */
+    public function copyGroup(Request $r, LeadGroup $group)
+    {
+        abort_if($group->company_id !== $this->cid(), 404);
+        $r->validate(['product_id' => 'required|exists:products,id', 'which' => 'nullable|in:all,no_order,interested']);
+        $cid = $this->cid();
+        $product = \App\Models\Product::where('company_id', $cid)->findOrFail($r->product_id);
+        if ($product->id === $group->product_id) return back()->with('err', 'This list is already for ' . $product->name);
+        @set_time_limit(0);
+
+        $new = LeadGroup::create(['company_id' => $cid, 'product_id' => $product->id,
+            'name' => $r->name ?: $group->name . ' → ' . $product->name, 'note' => 'Copied from: ' . $group->name]);
+        $existing = $this->phonesForProduct($cid, $product->id);
+        $black = Blacklist::where('company_id', $cid)->pluck('phone')->flip();
+        $q = $group->leads()->whereNotIn('status', ['wrong_number']);
+        if ($r->which === 'no_order') $q->where('status', '!=', 'order_confirmed');
+        if ($r->which === 'interested') $q->whereIn('status', ['order_confirmed', 'interested', 'call_back']);
+        $added = $skipped = 0;
+        $q->select('name', 'phone', 'address')->orderBy('id')->chunk(2000, function ($rows) use ($cid, $new, &$existing, $black, &$added, &$skipped) {
+            $batch = [];
+            foreach ($rows as $l) {
+                if (isset($existing[$l->phone]) || isset($black[$l->phone])) { $skipped++; continue; }
+                $existing[$l->phone] = 1;
+                $batch[] = ['company_id' => $cid, 'lead_group_id' => $new->id, 'name' => $l->name, 'phone' => $l->phone,
+                    'address' => $l->address, 'status' => 'new', 'created_at' => now(), 'updated_at' => now()];
+            }
+            foreach (array_chunk($batch, 500) as $c) Lead::insert($c);
+            $added += count($batch);
+        });
+        if ($added === 0) {
+            $new->delete();
+            return back()->with('err', "No new numbers: all $skipped numbers are already in a {$product->name} list or blacklisted.");
+        }
+        return redirect('/leads?group=' . $new->id)->with('ok', "New list \"{$new->name}\" created for {$product->name}: $added numbers" . ($skipped ? " ($skipped skipped: already in this product / blacklisted)" : '') . '. Now assign them to agents.');
     }
 
     /** Bulk assign: selected lead ids OR all unassigned of a group, split equally between chosen agents */
