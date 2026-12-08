@@ -2,6 +2,17 @@
 @section('title', 'Dashboard')
 @section('content')
 @include('partials.stats')
+@if($profit)
+<div class="card overflow-x-auto mb-4">
+  <div class="p-3 font-semibold border-b">💹 Profit breakdown <span class="text-xs font-normal text-slate-500">(Delivered sales − Product cost − Delivery cost − Commission − Return loss)</span></div>
+  <table class="tbl"><tr><th></th><th>Delivered sales</th><th>Product cost</th><th>Delivery cost</th><th>Commission</th><th>Return loss</th><th>Profit</th></tr>
+  @foreach($profit as $label => $p)
+    <tr><td class="font-semibold">{{ $label }}</td><td>৳{{ number_format($p['sales']) }}</td><td>−৳{{ number_format($p['productCost']) }}</td><td>−৳{{ number_format($p['deliveryCost']) }}</td><td>−৳{{ number_format($p['commission']) }}</td><td>−৳{{ number_format($p['returnCost']) }}</td>
+    <td class="font-bold {{ $p['profit'] < 0 ? 'text-red-600' : 'text-green-700' }}">৳{{ number_format($p['profit']) }}</td></tr>
+  @endforeach
+  </table>
+</div>
+@endif
 <div class="grid lg:grid-cols-3 gap-4">
   <div class="card lg:col-span-2 overflow-x-auto">
     <div class="p-3 font-semibold border-b">🏆 Agent leaderboard (today)</div>

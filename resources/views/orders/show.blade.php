@@ -18,6 +18,7 @@
     <div><label class="lbl">Delivery charge</label><input class="inp" type="number" name="delivery_charge" value="{{ $order->delivery_charge }}" @disabled($locked)></div>
     <div><label class="lbl">Discount</label><input class="inp" type="number" name="discount" value="{{ $order->discount }}" @disabled($locked)></div>
   </div>
+  <div class="max-w-xs"><label class="lbl">Courier cost to us (for profit)</label><input class="inp" type="number" name="delivery_cost" value="{{ $order->delivery_cost }}" @disabled($locked)></div>
   <div><label class="lbl">Note</label><input class="inp" name="note" value="{{ $order->note }}" @disabled($locked)></div>
   <div class="text-lg">Subtotal ৳{{ $order->subtotal }} − Discount ৳{{ $order->discount }} + Delivery ৳{{ $order->delivery_charge }} = <b class="text-indigo-700">COD ৳{{ $order->total }}</b></div>
   @unless($locked)<button class="btn">Save invoice</button>@endunless

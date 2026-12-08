@@ -39,7 +39,15 @@ class DashboardController extends Controller
             'Return Rate' => ($delivered + $returned) ? round($returned * 100 / ($delivered + $returned), 1) . '%' : '0%',
             'Delivered Sales' => '৳' . number_format($byStatus['delivered']->t ?? 0),
         ];
+        $profit = null;
         if (!$u->isTL()) {
+            $pToday = \App\Services\Profit::calc($cid, $today);
+            $pMonth = \App\Services\Profit::calc($cid, now()->startOfMonth());
+            $pAll = \App\Services\Profit::calc($cid);
+            $stats['Today Profit'] = '৳' . number_format($pToday['profit']);
+            $stats['This Month Profit'] = '৳' . number_format($pMonth['profit']);
+            $stats['Total Profit'] = '৳' . number_format($pAll['profit']);
+            $profit = ['This month' => $pMonth, 'All time' => $pAll];
             $stats['Stock Value'] = '৳' . number_format(Product::where('company_id', $cid)->selectRaw('sum(stock*cost_price) v')->value('v') ?? 0);
             $stats['Pending Leads'] = Lead::where('company_id', $cid)->whereIn('status', ['new', ...Lead::RETRY])->count();
         }
@@ -51,6 +59,6 @@ class DashboardController extends Controller
                 return $a;
             })->sortByDesc('today_orders');
         $lowStock = $u->isTL() ? collect() : Product::where('company_id', $cid)->whereColumn('stock', '<=', 'low_stock_alert')->get();
-        return view('dashboard', compact('stats', 'agents', 'lowStock'));
+        return view('dashboard', compact('stats', 'agents', 'lowStock', 'profit'));
     }
 }

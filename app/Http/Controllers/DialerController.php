@@ -172,7 +172,7 @@ class DialerController extends Controller
             $price = $p->salePrice();
             $sub += $price * $it['qty'];
             $delivery = max($delivery, $d['area'] === 'inside' ? $p->delivery_inside : $p->delivery_outside);
-            $items[] = ['product_id' => $p->id, 'name' => $p->name, 'qty' => $it['qty'], 'price' => $price];
+            $items[] = ['product_id' => $p->id, 'name' => $p->name, 'qty' => $it['qty'], 'price' => $price, 'cost' => $p->cost_price];
         }
         if (!$items) return back()->withInput()->with('err', 'Select a product');
         if ($r->filled('delivery_charge')) $delivery = $d['delivery_charge'];
@@ -180,7 +180,7 @@ class DialerController extends Controller
         $order = DB::transaction(function () use ($cid, $leadId, $d, $phone, $sub, $discount, $delivery, $items) {
             $o = Order::create(['company_id' => $cid, 'lead_id' => $leadId, 'agent_id' => auth()->id(),
                 'customer_name' => $d['customer_name'], 'phone' => $phone, 'address' => $d['address'], 'area' => $d['area'],
-                'subtotal' => $sub, 'discount' => $discount, 'delivery_charge' => $delivery,
+                'subtotal' => $sub, 'discount' => $discount, 'delivery_charge' => $delivery, 'delivery_cost' => $delivery,
                 'total' => max(0, $sub - $discount + $delivery), 'note' => $d['note'] ?? null, 'status' => 'new']);
             foreach ($items as $i) { $o->items()->create($i); Product::where('id', $i['product_id'])->decrement('stock', $i['qty']); }
             $o->log('Order created');

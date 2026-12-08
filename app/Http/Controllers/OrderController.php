@@ -61,7 +61,7 @@ class OrderController extends Controller
         abort_unless(auth()->user()->hasPerm('orders'), 403);
         abort_if(in_array($order->status, ['sent', 'in_transit', 'delivered', 'returned']), 422, 'Order already shipped');
         $d = $r->validate(['customer_name' => 'required', 'phone' => 'required', 'address' => 'required', 'area' => 'required',
-            'discount' => 'nullable|numeric', 'delivery_charge' => 'nullable|numeric', 'note' => 'nullable', 'items' => 'array']);
+            'discount' => 'nullable|numeric', 'delivery_charge' => 'nullable|numeric', 'delivery_cost' => 'nullable|numeric', 'note' => 'nullable', 'items' => 'array']);
         DB::transaction(function () use ($order, $d) {
             foreach ($d['items'] ?? [] as $id => $qty) {
                 $item = $order->items()->find($id);
@@ -76,6 +76,7 @@ class OrderController extends Controller
                 'customer_name' => $d['customer_name'], 'phone' => \App\Models\Lead::normalize($d['phone']) ?? $d['phone'],
                 'address' => $d['address'], 'area' => $d['area'], 'note' => $d['note'] ?? null,
                 'subtotal' => $sub, 'discount' => $d['discount'] ?? 0, 'delivery_charge' => $d['delivery_charge'] ?? 0,
+                'delivery_cost' => $d['delivery_cost'] ?? $order->delivery_cost,
                 'total' => max(0, $sub - ($d['discount'] ?? 0) + ($d['delivery_charge'] ?? 0)),
             ]);
             $order->log('Invoice edited');
