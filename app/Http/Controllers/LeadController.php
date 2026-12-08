@@ -101,7 +101,7 @@ class LeadController extends Controller
     /** Use the same list for another product: copies numbers into a new list for that product */
     public function copyGroup(Request $r, LeadGroup $group)
     {
-        abort_if($group->company_id !== $this->cid(), 404);
+        abort_if((int) $group->company_id !== (int) $this->cid(), 404);
         $r->validate(['product_id' => 'required|exists:products,id', 'which' => 'nullable|in:all,no_order,interested,no_answer']);
         $cid = $this->cid();
         $product = \App\Models\Product::where('company_id', $cid)->findOrFail($r->product_id);
@@ -154,7 +154,7 @@ class LeadController extends Controller
 
     public function show(Lead $lead)
     {
-        abort_if($lead->company_id !== $this->cid(), 404);
+        abort_if((int) $lead->company_id !== (int) $this->cid(), 404);
         if (auth()->user()->isTL()) abort_unless(auth()->user()->agents()->where('id', $lead->assigned_to)->exists(), 403);
         $lead->load('calls.agent', 'group.product');
         $orders = \App\Models\Order::where('company_id', $this->cid())->where('phone', $lead->phone)->latest()->get();
@@ -164,7 +164,7 @@ class LeadController extends Controller
     /** download all numbers of one list as CSV (opens in Excel) */
     public function downloadGroup(LeadGroup $group)
     {
-        abort_if($group->company_id !== $this->cid() || !auth()->user()->hasPerm('export'), 403);
+        abort_if((int) $group->company_id !== (int) $this->cid() || !auth()->user()->hasPerm('export'), 403);
         $file = preg_replace('/[^A-Za-z0-9_-]+/', '-', $group->name) . '-' . now()->format('Ymd') . '.csv';
         return response()->streamDownload(function () use ($group) {
             @set_time_limit(0);
@@ -185,7 +185,7 @@ class LeadController extends Controller
 
     public function destroyGroup(LeadGroup $group)
     {
-        abort_if($group->company_id !== $this->cid() || !auth()->user()->hasPerm('delete'), 403);
+        abort_if((int) $group->company_id !== (int) $this->cid() || !auth()->user()->hasPerm('delete'), 403);
         $group->leads()->where('status', 'new')->delete();
         $group->delete();
         return back()->with('ok', 'Group deleted');
@@ -207,7 +207,7 @@ class LeadController extends Controller
 
     public function removeBlacklist(Blacklist $row)
     {
-        abort_if($row->company_id !== $this->cid(), 404);
+        abort_if((int) $row->company_id !== (int) $this->cid(), 404);
         $row->delete();
         return back()->with('ok', 'Removed');
     }

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class OrderController extends Controller
 {
     protected function cid() { return auth()->user()->company_id; }
-    protected function own(Order $o) { abort_if($o->company_id !== $this->cid(), 404); }
+    protected function own(Order $o) { abort_if((int) $o->company_id !== (int) $this->cid(), 404); }
 
     public function index(Request $r)
     {

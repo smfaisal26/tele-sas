@@ -35,7 +35,7 @@ class WalletController extends Controller
 
     public function decide(Request $r, WithdrawRequest $req)
     {
-        abort_if($req->company_id !== auth()->user()->company_id || $req->status !== 'pending', 404);
+        abort_if((int) $req->company_id !== (int) auth()->user()->company_id || $req->status !== 'pending', 404);
         if ($r->decision === 'approve') {
             if ($req->user->wallet < $req->amount) return back()->with('err', 'Insufficient wallet balance');
             WalletTransaction::create(['company_id' => $req->company_id, 'user_id' => $req->user_id, 'type' => 'withdraw',

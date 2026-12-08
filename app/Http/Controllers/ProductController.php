@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 class ProductController extends Controller
 {
     protected function q() { return Product::where('company_id', auth()->user()->company_id); }
-    protected function own(Product $p) { abort_if($p->company_id !== auth()->user()->company_id, 404); }
+    protected function own(Product $p) { abort_if((int) $p->company_id !== (int) auth()->user()->company_id, 404); }
 
     public function index() { return view('products.index', ['products' => $this->q()->latest()->get()]); }
     public function create() { return view('products.form', ['product' => new Product(['delivery_inside' => 60, 'delivery_outside' => 120, 'low_stock_alert' => 5])]); }

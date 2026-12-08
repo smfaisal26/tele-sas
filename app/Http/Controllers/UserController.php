@@ -45,9 +45,9 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
 
     protected function own(User $user)
     {
-        abort_if($user->company_id !== auth()->user()->company_id, 404);
+        abort_if((int) $user->company_id !== (int) auth()->user()->company_id, 404);
         // a team leader may only manage agents of his own team
-        abort_if(auth()->user()->isTL() && ($user->role !== 'agent' || $user->team_leader_id !== auth()->id()), 403);
+        abort_if(auth()->user()->isTL() && ($user->role !== 'agent' || (int) $user->team_leader_id !== (int) auth()->id()), 403);
         // a manager may only manage team leaders and agents
         abort_if(!auth()->user()->isAdmin() && in_array($user->role, ['admin', 'manager']) && $user->id !== auth()->id(), 403);
     }

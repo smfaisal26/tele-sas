@@ -18,7 +18,7 @@ class DialerController extends Controller
 
     protected function myLead(Lead $lead): Lead
     {
-        abort_if($lead->assigned_to !== $this->me()->id, 403);
+        abort_if((int) $lead->assigned_to !== (int) $this->me()->id, 403);
         return $lead;
     }
 
