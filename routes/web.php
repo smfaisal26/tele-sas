@@ -61,6 +61,9 @@ Route::middleware('role:admin,manager,team_leader')->group(function () {
     Route::get('/leads', [C\LeadController::class, 'index']);
     Route::get('/leads/{lead}', [C\LeadController::class, 'show'])->whereNumber('lead');
     Route::post('/leads/assign', [C\LeadController::class, 'assign']);
+    // users: admin / manager(users perm) / team leader (own agents) - checked in controller
+    Route::resource('users', C\UserController::class)->except('show', 'destroy');
+    Route::post('/users/{user}/toggle', [C\UserController::class, 'toggle']);
 });
 
 // Admin + manager (permission based)
@@ -91,8 +94,6 @@ Route::middleware('role:admin,manager')->group(function () {
         Route::get('/orders/{order}/invoice', [C\OrderController::class, 'invoice']);
     });
     Route::middleware('perm:users')->group(function () {
-        Route::resource('users', C\UserController::class)->except('show', 'destroy');
-        Route::post('/users/{user}/toggle', [C\UserController::class, 'toggle']);
         Route::get('/login-history', [C\UserController::class, 'logins']);
         Route::get('/wallets', [C\WalletController::class, 'admin']);
         Route::post('/wallets/bonus', [C\WalletController::class, 'bonus']);

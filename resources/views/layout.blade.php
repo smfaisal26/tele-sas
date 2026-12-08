@@ -45,7 +45,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
         @php($links['/team/calls'] = '🎧 Call Logs')
         @if($u->hasPerm('reports') || $u->isTL()) @php($links['/reports'] = '📊 Business Reports') @endif
         @if($u->hasPerm('users')) @php($links['/users'] = '🧑‍💼 Users') @php($links['/wallets'] = '💰 Wallets') @endif
-        @if($u->isTL()) @php($links['/wallet'] = '💰 My Wallet') @endif
+        @if($u->isTL()) @php($links['/users'] = '🧑‍💼 My Agents') @php($links['/wallet'] = '💰 My Wallet') @endif
         @if($u->hasPerm('settings')) @php($links['/settings'] = '⚙️ Settings') @endif
       @endif
       @foreach($links as $href => $label)

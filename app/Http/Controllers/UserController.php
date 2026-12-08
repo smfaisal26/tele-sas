@@ -7,9 +7,24 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-class UserController extends Controller
+class UserController extends Controller implements \Illuminate\Routing\Controllers\HasMiddleware
 {
-    protected function q() { return User::where('company_id', auth()->user()->company_id); }
+    public static function middleware(): array
+    {
+        // admin; manager with "users" permission; team leader (own agents only)
+        return [function ($request, $next) {
+            $u = $request->user();
+            abort_unless($u && ($u->isAdmin() || $u->isTL() || ($u->role === 'manager' && $u->hasPerm('users'))), 403);
+            return $next($request);
+        }];
+    }
+
+    protected function q()
+    {
+        $q = User::where('company_id', auth()->user()->company_id);
+        if (auth()->user()->isTL()) $q->where('role', 'agent')->where('team_leader_id', auth()->id());
+        return $q;
+    }
 
     public function index()
     {
@@ -17,12 +32,13 @@ class UserController extends Controller
         return view('users.index', compact('users'));
     }
 
-    public function create() { return $this->form(new User(['role' => 'agent', 'active' => true])); }
+    public function create() { return $this->form(new User(['role' => 'agent', 'active' => true, 'team_leader_id' => auth()->user()->isTL() ? auth()->id() : null])); }
     public function edit(User $user) { $this->own($user); return $this->form($user); }
 
     protected function form(User $user)
     {
-        $leaders = $this->q()->where('role', 'team_leader')->get();
+        $leaders = auth()->user()->isTL() ? collect([auth()->user()])
+            : User::where('company_id', auth()->user()->company_id)->where('role', 'team_leader')->get();
         $roles = array_intersect_key(User::ROLES, array_flip($this->allowedRoles()));
         return view('users.form', compact('user', 'leaders', 'roles'));
     }
@@ -30,12 +46,15 @@ class UserController extends Controller
     protected function own(User $user)
     {
         abort_if($user->company_id !== auth()->user()->company_id, 404);
+        // a team leader may only manage agents of his own team
+        abort_if(auth()->user()->isTL() && ($user->role !== 'agent' || $user->team_leader_id !== auth()->id()), 403);
         // a manager may only manage team leaders and agents
         abort_if(!auth()->user()->isAdmin() && in_array($user->role, ['admin', 'manager']) && $user->id !== auth()->id(), 403);
     }
 
     protected function allowedRoles(): array
     {
+        if (auth()->user()->isTL()) return ['agent'];
         return auth()->user()->isAdmin() ? array_keys(User::ROLES) : ['team_leader', 'agent'];
     }
 
@@ -44,12 +63,14 @@ class UserController extends Controller
 
     protected function save(Request $r, User $user)
     {
+        if (auth()->user()->isTL()) $r->merge(['role' => 'agent', 'team_leader_id' => auth()->id()]);
         $d = $r->validate([
             'name' => 'required', 'email' => ['required', 'email', Rule::unique('users')->ignore($user->id)],
             'phone' => 'nullable', 'employee_id' => 'nullable', 'role' => ['required', Rule::in($this->allowedRoles())],
             'team_leader_id' => ['nullable', Rule::exists('users', 'id')->where('company_id', auth()->user()->company_id)->where('role', 'team_leader')], 'password' => $user->exists ? 'nullable|min:6' : 'required|min:6',
         ]);
         if (empty($d['password'])) unset($d['password']);
+        if (auth()->user()->isTL()) { $d['role'] = 'agent'; $d['team_leader_id'] = auth()->id(); }
         $company = auth()->user()->company;
         $becomesActiveAgent = $d['role'] === 'agent' && $r->boolean('active') && !($user->exists && $user->role === 'agent' && $user->active);
         if ($becomesActiveAgent && $company->agentLimit() > 0
@@ -79,6 +100,7 @@ class UserController extends Controller
 
     public function logins()
     {
+        abort_unless(auth()->user()->hasPerm('users'), 403);
         $rows = LoginHistory::whereIn('user_id', $this->q()->pluck('id'))->with('user')->latest()->paginate(50);
         return view('users.logins', compact('rows'));
     }

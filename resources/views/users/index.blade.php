@@ -1,7 +1,7 @@
 @extends('layout')
 @section('title', 'Users & Staff')
 @section('content')
-<div class="flex justify-between mb-3"><a class="btn btn-gray" href="/login-history">Login history</a><a class="btn" href="/users/create">+ Add user</a></div>
+<div class="flex justify-between mb-3">@if(auth()->user()->hasPerm('users'))<a class="btn btn-gray" href="/login-history">Login history</a>@else<span class="text-sm text-slate-500">Agents in your team</span>@endif<a class="btn" href="/users/create">+ {{ auth()->user()->isTL() ? 'Add agent' : 'Add user' }}</a></div>
 <div class="card overflow-x-auto"><table class="tbl">
 <tr><th>Name</th><th>Email</th><th>Role</th><th>Team Leader</th><th>Wallet</th><th>Status</th><th></th></tr>
 @foreach($users as $x)
