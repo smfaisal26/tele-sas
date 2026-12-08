@@ -56,24 +56,4 @@ class TeamController extends Controller
         $call->update(['feedback' => $r->feedback]);
         return back()->with('ok', 'Feedback saved');
     }
-
-    public function report(Request $r)
-    {
-        $from = $r->from ? \Carbon\Carbon::parse($r->from)->startOfDay() : now()->startOfMonth();
-        $to = $r->to ? \Carbon\Carbon::parse($r->to)->endOfDay() : now()->endOfDay();
-        $rows = $this->agentsQ()->get()->map(function ($a) use ($from, $to) {
-            $c = CallLog::where('agent_id', $a->id)->whereBetween('created_at', [$from, $to]);
-            $o = Order::where('agent_id', $a->id)->whereBetween('created_at', [$from, $to]);
-            $a->r_calls = (clone $c)->count();
-            $a->r_talk = round((clone $c)->sum('duration') / 60);
-            $a->r_orders = (clone $o)->count();
-            $a->r_delivered = (clone $o)->where('status', 'delivered')->count();
-            $a->r_returned = (clone $o)->where('status', 'returned')->count();
-            $a->r_sales = (clone $o)->where('status', 'delivered')->sum('total');
-            $a->r_conv = $a->r_calls ? round($a->r_orders * 100 / $a->r_calls, 1) : 0;
-            $a->r_return = ($a->r_delivered + $a->r_returned) ? round($a->r_returned * 100 / ($a->r_delivered + $a->r_returned), 1) : 0;
-            return $a;
-        })->sortByDesc('r_delivered')->values();
-        return view('team.report', compact('rows', 'from', 'to'));
-    }
 }

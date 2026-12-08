@@ -56,7 +56,8 @@ Route::middleware('role:admin,manager,team_leader')->group(function () {
     Route::get('/team/calls', [C\TeamController::class, 'calls']);
     Route::get('/team/calls/{call}/recording', [C\TeamController::class, 'recording']);
     Route::post('/team/calls/{call}/feedback', [C\TeamController::class, 'feedback']);
-    Route::get('/team/report', [C\TeamController::class, 'report']);
+    Route::get('/team/report', fn () => redirect('/reports?tab=agents'));
+    Route::get('/reports', [C\ReportController::class, 'index']);
     Route::get('/leads', [C\LeadController::class, 'index']);
     Route::get('/leads/{lead}', [C\LeadController::class, 'show'])->whereNumber('lead');
     Route::post('/leads/assign', [C\LeadController::class, 'assign']);
@@ -96,7 +97,6 @@ Route::middleware('role:admin,manager')->group(function () {
         Route::post('/wallets/bonus', [C\WalletController::class, 'bonus']);
         Route::post('/withdraws/{req}', [C\WalletController::class, 'decide']);
     });
-    Route::get('/reports', [C\ReportController::class, 'index'])->middleware('perm:reports');
     Route::middleware('perm:settings')->group(function () {
         Route::get('/settings', [C\SettingsController::class, 'edit']);
         Route::post('/settings', [C\SettingsController::class, 'update']);

@@ -2,10 +2,10 @@
 @section('title', 'Business reports')
 @section('content')
 @php
-$tabs = ['products' => '🛍️ Product sales', 'monthly' => '📅 Monthly', 'calls' => '📞 Call report'];
+$tabs = auth()->user()->isTL() ? ['agents' => '🏆 Agent performance']
+    : ['products' => '🛍️ Product sales', 'monthly' => '📅 Monthly', 'calls' => '📞 Call report', 'agents' => '🏆 Agent performance'];
 @endphp
-<div class="flex flex-wrap gap-1 mb-3">@foreach($tabs as $k => $l)<a href="?tab={{ $k }}" class="btn btn-sm {{ $tab==$k ? '' : 'btn-gray' }}">{{ $l }}</a>@endforeach
-  <a href="/team/report" class="btn btn-sm btn-gray">🏆 Agent performance</a></div>
+<div class="flex flex-wrap gap-1 mb-3">@foreach($tabs as $k => $l)<a href="?tab={{ $k }}" class="btn btn-sm {{ $tab==$k ? '' : 'btn-gray' }}">{{ $l }}</a>@endforeach</div>
 
 <form class="flex flex-wrap gap-2 mb-3 items-end"><input type="hidden" name="tab" value="{{ $tab }}">
   @if($tab === 'monthly')
@@ -56,12 +56,12 @@ $rows = $data['rows'];
 
 <div class="card overflow-x-auto">
   <table class="tbl">
-    @if($rows)<tr>@if($tab==='products')<th>#</th>@endif @foreach(array_keys($rows[0]) as $h)<th>{{ $h }}</th>@endforeach</tr>@endif
+    @if($rows)<tr>@if(in_array($tab, ['products','agents']))<th>#</th>@endif @foreach(array_keys($rows[0]) as $h)<th>{{ $h }}</th>@endforeach</tr>@endif
     @forelse($rows as $i => $row)
       <tr class="{{ ($row['Month'] ?? '') === 'TOTAL' ? 'font-bold bg-slate-50' : '' }}">
-        @if($tab==='products')<td>{{ $i + 1 }}</td>@endif
+        @if(in_array($tab, ['products','agents']))<td>{{ $i === 0 && $tab === 'agents' ? '🥇' : ($i === 1 && $tab === 'agents' ? '🥈' : ($i === 2 && $tab === 'agents' ? '🥉' : $i + 1)) }}</td>@endif
         @foreach($row as $k => $v)
-          <td class="{{ in_array($k, ['Profit','Gross profit']) ? ($v < 0 ? 'text-red-600 font-semibold' : 'text-green-700 font-semibold') : '' }}">{{ is_numeric($v) && in_array($k, ['Order amount','Sales (delivered)','Product cost','Gross profit','Costs','Profit']) ? '৳'.number_format($v) : $v }}</td>
+          <td class="{{ in_array($k, ['Profit','Gross profit']) ? ($v < 0 ? 'text-red-600 font-semibold' : 'text-green-700 font-semibold') : '' }}">{{ is_numeric($v) && in_array($k, ['Order amount','Sales (delivered)','Product cost','Gross profit','Costs','Profit','Commission earned','Wallet now']) ? '৳'.number_format($v) : $v }}</td>
         @endforeach
       </tr>
     @empty <tr><td class="text-slate-500 p-4">No data for this period</td></tr>

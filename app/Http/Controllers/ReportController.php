@@ -15,7 +15,9 @@ class ReportController extends Controller
 {
     public function index(Request $r)
     {
-        $cid = auth()->user()->company_id;
+        $u = auth()->user();
+        $cid = $u->company_id;
+        abort_unless($u->isTL() || $u->hasPerm('reports'), 403);
         $from = $r->from ? Carbon::parse($r->from)->startOfDay() : now()->startOfMonth();
         $to = $r->to ? Carbon::parse($r->to)->endOfDay() : now()->endOfDay();
         if ($r->range === 'max') { // everything since the company started
@@ -25,10 +27,12 @@ class ReportController extends Controller
             $to = now()->endOfDay();
         }
         $tab = $r->tab ?? 'products';
+        if ($u->isTL()) $tab = 'agents'; // team leaders only see their team
 
         $data = match ($tab) {
             'monthly' => $this->monthly($cid, (int) ($r->year ?: now()->year)),
             'calls' => $this->calls($cid, $from, $to),
+            'agents' => $this->agents($cid, $from, $to),
             default => $this->products($cid, $from, $to),
         };
 
@@ -89,6 +93,35 @@ class ReportController extends Controller
         $total['Return %'] = ($total['Delivered'] + $total['Returned']) ? round($total['Returned'] * 100 / ($total['Delivered'] + $total['Returned']), 1) : 0;
         if ($rows) $rows[] = $total;
         return ['rows' => $rows, 'year' => $year];
+    }
+
+    /** agent performance ranking */
+    protected function agents(int $cid, $from, $to): array
+    {
+        $u = auth()->user();
+        $agents = $u->isTL() ? $u->agents()->get() : User::where('company_id', $cid)->where('role', 'agent')->get();
+        $rows = $agents->map(function ($a) use ($from, $to) {
+            $c = CallLog::where('agent_id', $a->id)->whereBetween('created_at', [$from, $to]);
+            $o = Order::where('agent_id', $a->id)->whereBetween('created_at', [$from, $to]);
+            $calls = (clone $c)->count();
+            $orders = (clone $o)->where('status', '!=', 'cancelled')->count();
+            $del = (clone $o)->where('status', 'delivered')->count();
+            $ret = (clone $o)->where('status', 'returned')->count();
+            return [
+                'Agent' => $a->name . ($a->active ? '' : ' (blocked)'),
+                'Calls' => $calls,
+                'Talk (min)' => round((clone $c)->sum('duration') / 60),
+                'Orders' => $orders,
+                'Conversion %' => $calls ? round($orders * 100 / $calls, 1) : 0,
+                'Delivered' => $del,
+                'Returned' => $ret,
+                'Return %' => ($del + $ret) ? round($ret * 100 / ($del + $ret), 1) : 0,
+                'Sales (delivered)' => round((clone $o)->where('status', 'delivered')->sum('total')),
+                'Commission earned' => round(\App\Models\WalletTransaction::where('user_id', $a->id)->whereIn('type', ['instant', 'agent', 'reversal', 'bonus'])->whereBetween('created_at', [$from, $to])->sum('amount')),
+                'Wallet now' => round($a->wallet),
+            ];
+        })->sortByDesc(fn ($r) => [$r['Delivered'], $r['Orders']])->values()->all();
+        return ['rows' => $rows];
     }
 
     /** call report: by status, by agent, by day */
