@@ -39,7 +39,13 @@ class LeadController extends Controller
     public function uploadForm()
     {
         $products = Product::where('company_id', $this->cid())->get();
-        $groups = LeadGroup::where('company_id', $this->cid())->latest()->get();
+        $groups = LeadGroup::where('company_id', $this->cid())->with('product')->withCount([
+            'leads',
+            'leads as unassigned_count' => fn ($q) => $q->whereNull('assigned_to'),
+            'leads as pending_count' => fn ($q) => $q->whereIn('status', ['new', ...Lead::RETRY]),
+            'leads as called_count' => fn ($q) => $q->where('attempts', '>', 0),
+            'leads as confirmed_count' => fn ($q) => $q->where('status', 'order_confirmed'),
+        ])->latest()->get();
         return view('leads.upload', compact('products', 'groups'));
     }
 

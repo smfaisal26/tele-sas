@@ -5,7 +5,7 @@
 @csrf
 <div class="grid sm:grid-cols-2 gap-3">
   <div><label class="lbl">New group name</label><input class="inp" name="group_name" placeholder="e.g. FB Leads – Hair Oil – Dec"></div>
-  <div><label class="lbl">…or add to existing group</label><select class="inp" name="group_id"><option value="">—</option>@foreach($groups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></div>
+  <div><label class="lbl">…or add to existing group</label><select class="inp" name="group_id"><option value="">—</option>@foreach($groups as $g)<option value="{{ $g->id }}">{{ $g->name }} ({{ $g->leads_count }})</option>@endforeach</select></div>
   <div><label class="lbl">Product for this group</label><select class="inp" name="product_id"><option value="">—</option>@foreach($products as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></div>
   <div><label class="lbl">File (Excel .xlsx / .csv / .txt)</label><input class="inp" type="file" name="file" accept=".xlsx,.csv,.txt"></div>
 </div>
@@ -15,4 +15,30 @@
 <p class="text-xs text-slate-500">Phone column is detected automatically. Blacklisted & invalid numbers are skipped. Numbers like +8801…, 8801…, 1… are auto-fixed to 01….</p>
 <button class="btn">Upload</button>
 </form>
+
+<div class="card mt-5 overflow-x-auto max-w-5xl">
+  <div class="p-3 border-b flex justify-between items-center">
+    <div class="font-semibold">📋 Uploaded lists ({{ $groups->count() }})</div>
+    <div class="text-sm text-slate-500">Total numbers: <b>{{ number_format($groups->sum('leads_count')) }}</b></div>
+  </div>
+  <table class="tbl">
+    <tr><th>#</th><th>Name</th><th>Quantity</th><th>Product</th><th>Not assigned</th><th>Called</th><th>Pending</th><th>Orders</th><th>Uploaded</th><th></th></tr>
+    @forelse($groups as $i => $g)
+    <tr>
+      <td>{{ $i + 1 }}</td>
+      <td class="font-semibold">{{ $g->name }}@if($g->note)<div class="text-xs text-slate-500 font-normal">{{ $g->note }}</div>@endif</td>
+      <td class="font-bold text-indigo-700">{{ number_format($g->leads_count) }}</td>
+      <td>{{ $g->product->name ?? '—' }}</td>
+      <td>{{ number_format($g->unassigned_count) }}</td>
+      <td>{{ number_format($g->called_count) }}</td>
+      <td>{{ number_format($g->pending_count) }}</td>
+      <td>{{ number_format($g->confirmed_count) }}</td>
+      <td class="text-xs whitespace-nowrap">{{ $g->created_at->format('d M Y, h:i A') }}</td>
+      <td class="whitespace-nowrap"><a class="btn btn-gray btn-sm" href="/leads?group={{ $g->id }}">View / Assign</a>
+        @if(auth()->user()->hasPerm('delete'))<form class="inline" method="post" action="/lead-groups/{{ $g->id }}" onsubmit="return confirm('Delete this list and its uncalled numbers?')">@csrf @method('DELETE')<button class="btn btn-red btn-sm">Del</button></form>@endif</td>
+    </tr>
+    @empty <tr><td colspan="10" class="text-slate-500 p-4">No lists uploaded yet</td></tr>
+    @endforelse
+  </table>
+</div>
 @endsection
