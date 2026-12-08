@@ -11,30 +11,70 @@ class LeadImporter
     {
         $ext = strtolower($file->getClientOriginalExtension());
         $rows = $ext === 'xlsx' ? self::xlsx($file->getRealPath()) : self::text($file->getRealPath());
+        $map = null; // column map from a header row: ['name'=>[i..], 'phone'=>[i..], 'address'=>[i..]]
         $out = [];
         foreach ($rows as $r) {
-            $r = array_values(array_map(fn ($v) => trim((string) $v), $r));
-            // find phone column (first cell that looks like a phone)
-            $phone = null; $name = null; $addr = null;
-            foreach ($r as $i => $v) {
-                if (!$phone && \App\Models\Lead::normalize($v)) { $phone = $v; unset($r[$i]); break; }
+            $r = array_map(fn ($v) => trim((string) $v), $r);
+            $phoneIdx = null;
+            if ($map && $map['phone']) {
+                foreach ($map['phone'] as $i) if (\App\Models\Lead::normalize($r[$i] ?? '')) { $phoneIdx = $i; break; }
             }
-            if (!$phone) continue;
-            $rest = array_values(array_filter($r, fn ($v) => $v !== ''));
-            $name = $rest[0] ?? null; $addr = $rest[1] ?? null;
+            if ($phoneIdx === null) {
+                foreach ($r as $i => $v) if (\App\Models\Lead::normalize($v)) { $phoneIdx = $i; break; }
+            }
+            if ($phoneIdx === null) {
+                if (!$out && ($m = self::header($r))) $map = $m; // header row
+                continue;
+            }
+            $phone = $r[$phoneIdx];
+            if ($map && ($map['name'] || $map['address'])) {
+                $pick = fn ($cols) => implode(', ', array_filter(array_map(fn ($i) => $r[$i] ?? '', $cols), fn ($v) => $v !== ''));
+                $name = $pick($map['name']) ?: null;
+                $addr = $pick($map['address']) ?: null;
+            } else {
+                [$name, $addr] = self::split(array_diff_key($r, [$phoneIdx => 1]));
+            }
             $out[] = [$name, $phone, $addr];
         }
         return $out;
     }
 
+    /** no header: first text cell = name, everything else = address */
+    public static function split(array $cells): array
+    {
+        $rest = array_values(array_filter($cells, fn ($v) => trim((string) $v) !== ''));
+        $name = $rest[0] ?? null;
+        $addr = count($rest) > 1 ? implode(', ', array_slice($rest, 1)) : null;
+        return [$name, $addr];
+    }
+
+    protected static function header(array $r): ?array
+    {
+        $map = ['name' => [], 'phone' => [], 'address' => []];
+        foreach ($r as $i => $v) {
+            $h = mb_strtolower(trim($v));
+            if ($h === '') continue;
+            if (preg_match('/phone|mobile|number|contact|cell|whatsapp|নাম্বার|নম্বর|মোবাইল|ফোন/u', $h)) $map['phone'][] = $i;
+            elseif (preg_match('/address|addr|area|thana|upazila|district|city|zilla|zila|location|ঠিকানা|এলাকা|থানা|জেলা|উপজেলা/u', $h)) $map['address'][] = $i;
+            elseif (preg_match('/name|customer|client|নাম|কাস্টমার/u', $h)) $map['name'][] = $i;
+        }
+        return ($map['name'] || $map['phone'] || $map['address']) ? $map : null;
+    }
+
     protected static function text(string $path): array
     {
+        $raw = file_get_contents($path);
+        $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw);
+        if (!mb_check_encoding($raw, 'UTF-8')) $raw = mb_convert_encoding($raw, 'UTF-8', 'UTF-16LE, Windows-1252');
+        $first = strtok($raw, "\n");
+        $sep = str_contains($first, "\t") ? "\t" : (str_contains($first, ';') && !str_contains($first, ',') ? ';' : ',');
+        $fh = fopen('php://temp', 'r+'); fwrite($fh, $raw); rewind($fh);
         $rows = [];
-        foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-            $line = preg_replace('/^\xEF\xBB\xBF/', '', $line);
-            $sep = str_contains($line, "\t") ? "\t" : (str_contains($line, ';') && !str_contains($line, ',') ? ';' : ',');
-            $rows[] = str_getcsv($line, $sep);
+        while (($r = fgetcsv($fh, 0, $sep, '"', '')) !== false) {
+            if ($r === [null]) continue;
+            $rows[] = $r;
         }
+        fclose($fh);
         return $rows;
     }
 
@@ -57,12 +97,17 @@ class LeadImporter
         foreach ($x->sheetData->row as $row) {
             $r = [];
             foreach ($row->c as $c) {
+                $col = count($r);
+                if (preg_match('/^([A-Z]+)/', (string) $c['r'], $m)) {
+                    $col = 0; foreach (str_split($m[1]) as $ch) $col = $col * 26 + ord($ch) - 64; $col--;
+                }
                 $v = (string) $c->v;
                 if ((string) $c['t'] === 's') $v = $shared[(int) $v] ?? '';
                 elseif ((string) $c['t'] === 'inlineStr') $v = (string) $c->is->t;
                 elseif (is_numeric($v) && str_contains(strtolower($v), 'e')) $v = number_format((float) $v, 0, '', '');
-                $r[] = $v;
+                $r[$col] = $v;
             }
+            if ($r) { $max = max(array_keys($r)); $r += array_fill(0, $max + 1, ''); ksort($r); }
             $rows[] = $r;
         }
         return $rows;

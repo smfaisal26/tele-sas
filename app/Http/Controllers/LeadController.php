@@ -65,8 +65,8 @@ class LeadController extends Controller
         foreach (preg_split('/\r?\n/', (string) $r->numbers) as $line) {
             $parts = array_map('trim', preg_split('/[,;\t]/', $line));
             foreach ($parts as $i => $p) if (Lead::normalize($p)) {
-                $rest = array_values(array_filter(array_diff_key($parts, [$i => 1])));
-                $rows[] = [$rest[0] ?? null, $p, $rest[1] ?? null]; break;
+                [$nm, $ad] = LeadImporter::split(array_diff_key($parts, [$i => 1]));
+                $rows[] = [$nm, $p, $ad]; break;
             }
         }
 
