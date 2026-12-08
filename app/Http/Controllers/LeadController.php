@@ -45,7 +45,9 @@ class LeadController extends Controller
 
     public function upload(Request $r)
     {
-        $r->validate(['group_name' => 'required_without:group_id', 'file' => 'nullable|file|max:10240', 'numbers' => 'nullable']);
+        @set_time_limit(0); // big lead files can take a while
+        @ini_set('memory_limit', '-1');
+        $r->validate(['group_name' => 'required_without:group_id', 'file' => 'nullable|file', 'numbers' => 'nullable']);
         $cid = $this->cid();
         $group = $r->group_id ? LeadGroup::where('company_id', $cid)->findOrFail($r->group_id)
             : LeadGroup::create(['company_id' => $cid, 'name' => $r->group_name, 'product_id' => $r->product_id ?: null, 'note' => $r->note]);

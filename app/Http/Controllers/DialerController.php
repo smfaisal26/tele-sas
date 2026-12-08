@@ -86,7 +86,7 @@ class DialerController extends Controller
         $this->myLead($lead);
         $d = $r->validate([
             'status' => 'required|in:' . implode(',', array_keys(Lead::STATUSES)),
-            'note' => 'nullable|max:1000', 'callback_at' => 'nullable|date', 'recording' => 'nullable|file|max:20480|mimes:mp3,m4a,amr,wav,ogg,aac,3gp,mp4,opus,webm',
+            'note' => 'nullable|max:1000', 'callback_at' => 'nullable|date', 'recording' => 'nullable|file|mimes:mp3,m4a,amr,wav,ogg,aac,3gp,mp4,opus,webm',
         ]);
         $dur = session('call_started') ? max(0, now()->timestamp - session('call_started')) : 0;
         $rec = null;
