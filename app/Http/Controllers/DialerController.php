@@ -148,6 +148,22 @@ class DialerController extends Controller
         return redirect('/dialer');
     }
 
+    /** agent's own manual order (customer not from a lead list) */
+    public function manualOrderForm()
+    {
+        $me = $this->me();
+        $products = Product::where('company_id', $me->company_id)->where('active', true)
+            ->when($me->productScope(), fn ($q, $ids) => $q->whereIn('id', $ids))->get();
+        return view('dialer.manual-order', compact('products'));
+    }
+
+    public function manualOrderStore(Request $r)
+    {
+        $order = self::createOrder($r, $this->me()->company_id, null);
+        if ($order instanceof \Illuminate\Http\RedirectResponse) return $order;
+        return redirect('/dialer/orders')->with('ok', "Order #{$order->id} submitted (৳{$order->total})");
+    }
+
     /** customer parcel success % from courier panel (loaded by the dialer page in background) */
     public function courierCheck(Lead $lead)
     {
