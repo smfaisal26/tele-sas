@@ -9,12 +9,11 @@
   <td class="whitespace-nowrap">@if($c)<a class="text-indigo-600 text-xs" href="/leads?agent={{ $a->id }}{{ request('group') ? '&group='.request('group') : '' }}">See list →</a>
     @if((int) ($x->fresh ?? 0) + (int) ($x->retry ?? 0) + (int) ($x->follow ?? 0) > 0)
     <form method="POST" class="inline" action="/leads/unassign">@csrf<input type="hidden" name="from_agent" value="{{ $a->id }}"><input type="hidden" name="from_group" value="{{ request('group') }}"><button class="btn btn-sm btn-amber ml-1" onclick="return confirm('{{ $a->name }}: take back all not-finished numbers{{ request('group') ? ' of this list' : '' }}? They become unassigned.')">↩ Take back</button></form>
-    @if(auth()->user()->hasPerm('leads'))<form method="POST" class="inline" action="/leads/delete-numbers">@csrf<input type="hidden" name="from_agent" value="{{ $a->id }}"><input type="hidden" name="from_group" value="{{ request('group') }}"><button class="btn btn-sm btn-red ml-1" onclick="return confirm('{{ $a->name }}: DELETE all not-finished numbers{{ request('group') ? ' of this list' : '' }}? This cannot be undone.')">🗑 Delete</button></form>@endif
     @endif
   @endif</td></tr>
   @endforeach
   </table>
-  <div class="text-xs text-slate-500 mt-1">Take back / Delete only touch not-finished numbers (not called, didn't answer, follow up). Pick a Group in the filter below to do it for one list only. Called/ordered numbers stay.</div>
+  <div class="text-xs text-slate-500 mt-1">Take back only touches not-finished numbers (not called, didn't answer, follow up). Pick a Group in the filter below to take back one list only. Called/ordered numbers stay.</div>
 </div>
 <div class="card p-3 mb-4 overflow-x-auto">
   <div class="font-semibold mb-2">Groups</div>

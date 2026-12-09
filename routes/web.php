@@ -90,7 +90,6 @@ Route::middleware('role:admin,manager,team_leader')->group(function () {
         Route::post('/leads/upload', [C\LeadController::class, 'upload']);
         Route::delete('/lead-groups/{group}', [C\LeadController::class, 'destroyGroup']);
         Route::post('/lead-groups/{group}/copy', [C\LeadController::class, 'copyGroup']);
-        Route::post('/leads/delete-numbers', [C\LeadController::class, 'deleteNumbers']);
         Route::post('/leads/copy-selected', [C\LeadController::class, 'copySelected']);
         Route::get('/lead-groups/{group}/download', [C\LeadController::class, 'downloadGroup']);
         Route::get('/blacklist', [C\LeadController::class, 'blacklist']);
