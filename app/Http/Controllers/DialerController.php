@@ -143,7 +143,8 @@ class DialerController extends Controller
         // a due follow-up would come back first again -> move it 1 hour later
         if (in_array($lead->status, Lead::FOLLOW) && (!$lead->callback_at || $lead->callback_at->lte(now()))) $upd['callback_at'] = now()->addHour();
         $lead->update($upd);
-        session()->forget('current_lead');
+        session()->forget(['current_lead', 'call_started']);
+        $this->me()->forceFill(['live_status' => 'ready'])->save();
         return redirect('/dialer');
     }
 
