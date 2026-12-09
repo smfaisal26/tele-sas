@@ -25,7 +25,7 @@ class AuthController extends Controller
     public function logout(Request $r)
     {
         auth()->user()?->forceFill(['live_status' => 'offline'])->save();
-        $back = session('impersonator');
+        $back = $r->boolean('full') ? null : session('impersonator'); // full=1 -> real logout even when entered from Super
         Auth::logout();
         $r->session()->invalidate();
         $r->session()->regenerateToken();

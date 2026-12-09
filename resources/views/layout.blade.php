@@ -51,6 +51,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
       @foreach($links as $href => $label)
         <a href="{{ $href }}" class="block px-3 py-2 rounded-lg {{ request()->is(ltrim($href,'/')) ? 'bg-indigo-600 text-white' : 'hover:bg-slate-800' }}">{{ $label }}</a>
       @endforeach
+      <form method="post" action="/logout" class="pt-2 mt-2 border-t border-slate-700">@csrf<input type="hidden" name="full" value="1"><button class="w-full text-left px-3 py-2 rounded-lg hover:bg-red-700 text-red-300">🚪 Logout</button></form>
     </nav>
   </aside>
   <div class="flex-1 min-w-0">
@@ -59,7 +60,8 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
       <div class="font-semibold">@yield('title')</div>
       <div class="flex items-center gap-3 text-sm">
         <a href="/profile" class="hidden sm:inline hover:underline">{{ $u->name }} <span class="badge">{{ $u->roleLabel() }}</span></a>
-        <form method="post" action="/logout">@csrf<button class="btn btn-gray btn-sm">{{ session('impersonator') ? 'Back to Super' : 'Logout' }}</button></form>
+        @if(session('impersonator'))<form method="post" action="/logout">@csrf<button class="btn btn-gray btn-sm">↩ Back to Super</button></form>@endif
+        <form method="post" action="/logout">@csrf<input type="hidden" name="full" value="1"><button class="btn btn-red btn-sm">🚪 Logout</button></form>
       </div>
     </header>
     <main class="p-4 @hasSection('wide') max-w-none @else max-w-7xl @endif mx-auto">
