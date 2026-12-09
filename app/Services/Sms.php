@@ -17,6 +17,7 @@ class Sms
     public const DEFAULT_TEXTS = [
         'confirm' => 'Dear {name}, your order #{order_id} of Tk {amount} is confirmed. Thank you - {company}',
         'courier' => 'Dear {name}, your order #{order_id} has been sent by courier. Tracking: {tracking}. Please keep Tk {amount} ready. - {company}',
+        'delivered' => 'Dear {name}, your order #{order_id} has been delivered. Thank you for shopping with {company}!',
     ];
 
     public static function config(): array

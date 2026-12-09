@@ -32,13 +32,15 @@ class SmsController extends Controller
     public function save(Request $r)
     {
         $c = $this->company();
-        $d = $r->validate(['sms_text_confirm' => 'nullable|max:500', 'sms_text_courier' => 'nullable|max:500']);
+        $d = $r->validate(['sms_text_confirm' => 'nullable|max:500', 'sms_text_courier' => 'nullable|max:500', 'sms_text_delivered' => 'nullable|max:500']);
         $s = $c->settings ?? [];
         $s['sms_enabled'] = $r->boolean('sms_enabled');
         $s['sms_on_confirm'] = $r->boolean('sms_on_confirm');
         $s['sms_on_courier'] = $r->boolean('sms_on_courier');
         $s['sms_text_confirm'] = $d['sms_text_confirm'] ?? '';
         $s['sms_text_courier'] = $d['sms_text_courier'] ?? '';
+        $s['sms_on_delivered'] = $r->boolean('sms_on_delivered');
+        $s['sms_text_delivered'] = $d['sms_text_delivered'] ?? '';
         $c->update(['settings' => $s]);
         return back()->with('ok', 'SMS settings saved');
     }

@@ -115,6 +115,7 @@ class OrderController extends Controller
         $order->update(['status' => $new]);
         $order->log("Status: $old → $new");
         Commission::onStatus($order, $old, $new);
+        if ($new === 'delivered') \App\Services\Sms::forOrder($order, 'delivered');
     }
 
     public function status(Request $r, Order $order)

@@ -21,6 +21,10 @@
     <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="sms_on_courier" value="1" @checked($company->setting('sms_on_courier'))> 🚚 When sent to courier</label>
     <textarea class="inp text-sm" name="sms_text_courier" rows="3" oninput="cnt(this)">{{ $company->setting('sms_text_courier') ?: \App\Services\Sms::DEFAULT_TEXTS['courier'] }}</textarea><div class="text-xs text-slate-500 cnt"></div>
   </div>
+  <div class="border rounded-lg p-3 space-y-2">
+    <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="sms_on_delivered" value="1" @checked($company->setting('sms_on_delivered'))> 🎉 When delivered</label>
+    <textarea class="inp text-sm" name="sms_text_delivered" rows="3" oninput="cnt(this)">{{ $company->setting('sms_text_delivered') ?: \App\Services\Sms::DEFAULT_TEXTS['delivered'] }}</textarea><div class="text-xs text-slate-500 cnt"></div>
+  </div>
   <div class="text-xs text-slate-500">You can use: <code>{name}</code> customer name, <code>{order_id}</code>, <code>{amount}</code> order total, <code>{tracking}</code> courier tracking code, <code>{company}</code> your company name, <code>{phone}</code>. Bangla text is fine.</div>
   <button class="btn">Save</button>
 </form>
