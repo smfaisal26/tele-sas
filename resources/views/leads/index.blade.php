@@ -2,6 +2,15 @@
 @section('title', 'Leads')
 @section('content')
 <div class="card p-3 mb-4 overflow-x-auto">
+  <div class="font-semibold mb-2">👥 Agent-wise numbers @if(request('group'))<span class="text-xs text-slate-500">(selected group only)</span>@endif</div>
+  <table class="tbl"><tr><th>Agent</th><th>Total given</th><th>Not called yet</th><th>Didn't answer</th><th>Follow up</th><th>Order confirmed</th><th>Done</th><th></th></tr>
+  @foreach($agents as $a)@php $x = $summary[(int) $a->id] ?? null; $c = (int) ($x->c ?? 0); @endphp
+  <tr><td>{{ $a->name }}</td><td class="font-semibold">{{ number_format($c) }}</td><td>{{ number_format((int) ($x->fresh ?? 0)) }}</td><td>{{ number_format((int) ($x->retry ?? 0)) }}</td><td>{{ number_format((int) ($x->follow ?? 0)) }}</td><td class="text-green-700">{{ number_format((int) ($x->orders ?? 0)) }}</td><td>{{ number_format(max(0, $c - (int) ($x->fresh ?? 0) - (int) ($x->retry ?? 0) - (int) ($x->follow ?? 0))) }}</td>
+  <td>@if($c)<a class="text-indigo-600 text-xs" href="/leads?agent={{ $a->id }}{{ request('group') ? '&group='.request('group') : '' }}">See list →</a>@endif</td></tr>
+  @endforeach
+  </table>
+</div>
+<div class="card p-3 mb-4 overflow-x-auto">
   <div class="font-semibold mb-2">Groups</div>
   <table class="tbl"><tr><th>Group</th><th>Product</th><th>Leads</th><th>Assign unassigned leads to agents</th><th></th></tr>
   @foreach($groups as $g)

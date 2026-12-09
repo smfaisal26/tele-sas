@@ -28,7 +28,13 @@ class LeadController extends Controller
         $groups = LeadGroup::where('company_id', $this->cid())->withCount('leads')->with('product')->latest()->get();
         $agents = $this->agents();
         $products = Product::where('company_id', $this->cid())->orderBy('name')->get(['id', 'name']);
-        return view('leads.index', compact('leads', 'groups', 'agents', 'products'));
+        // agent-wise summary: how many numbers each agent got and where they stand
+        $retry = "'" . implode("','", Lead::RETRY) . "'"; $follow = "'" . implode("','", Lead::FOLLOW) . "'";
+        $sq = Lead::where('company_id', $this->cid())->whereIn('assigned_to', $agents->pluck('id'));
+        if ($r->group) $sq->where('lead_group_id', $r->group);
+        $summary = $sq->selectRaw("assigned_to, count(*) c, sum(case when status='new' then 1 else 0 end) fresh, sum(case when status in ($retry) then 1 else 0 end) retry, sum(case when status in ($follow) then 1 else 0 end) follow, sum(case when status='order_confirmed' then 1 else 0 end) orders")
+            ->groupBy('assigned_to')->get()->keyBy(fn ($x) => (int) $x->assigned_to);
+        return view('leads.index', compact('leads', 'groups', 'agents', 'products', 'summary'));
     }
 
     protected function agents()
