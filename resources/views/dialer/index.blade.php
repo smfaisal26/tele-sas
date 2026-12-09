@@ -13,7 +13,7 @@
     <select name="call_via" class="inp !w-auto !py-1 text-sm" onchange="this.form.submit()">
       <option value="">Company default ({{ ['tel' => 'Phone', 'sip' => 'IP/SIP app', 'callto' => 'PC softphone'][$company->setting('call_via', 'tel')] ?? 'Phone' }})</option>
       <option value="tel" @selected($me->call_via === 'tel')>Phone dialer</option>
-      <option value="sip" @selected($me->call_via === 'sip')>IP app (Zoiper / MicroSIP / Brilliant)</option>
+      <option value="sip" @selected($me->call_via === 'sip')>IP app (Zoiper / MizuDroid / MicroSIP / Brilliant)</option>
       <option value="callto" @selected($me->call_via === 'callto')>PC softphone (callto)</option>
     </select></form>
   @if($autoAllowed)

@@ -44,7 +44,7 @@ class Company extends Model
     // how the Call button opens a calling app
     public const CALL_VIA = [
         'tel' => 'Mobile phone dialer (or the app set as default phone app)',
-        'sip' => 'IP / SIP app – Zoiper, MicroSIP, Brilliant, Linphone… (sip: link)',
+        'sip' => 'IP / SIP app – Zoiper, MizuDroid, MicroSIP, Brilliant, Linphone… (sip: link)',
         'callto' => 'PC softphone – MicroSIP / Skype style (callto: link)',
     ];
 
