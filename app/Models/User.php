@@ -35,6 +35,9 @@ class User extends Authenticatable
         'assign' => 'Leads view & assign', 'monitor' => 'Live monitor & call logs',
     ];
 
+    // team leaders can never get these, even if ticked
+    public const NOT_FOR_TL = ['products'];
+
     public function company() { return $this->belongsTo(Company::class); }
     public function teamLeader() { return $this->belongsTo(User::class, 'team_leader_id'); }
     public function agents() { return $this->hasMany(User::class, 'team_leader_id'); }
@@ -49,6 +52,7 @@ class User extends Authenticatable
     {
         if ($this->role === 'admin') return true; // company owner admin: full
         // manager and team leader: only the ticked permissions
+        if ($this->role === 'team_leader' && in_array($ability, self::NOT_FOR_TL)) return false; // admin-only for team leaders
         if (in_array($this->role, ['manager', 'team_leader'])) return in_array($ability, $this->permissions ?? []);
         return false;
     }
