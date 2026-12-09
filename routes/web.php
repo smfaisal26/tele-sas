@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', fn () => redirect('/dashboard'));
 Route::get('/login', [C\AuthController::class, 'show'])->name('login');
 Route::post('/login', [C\AuthController::class, 'login'])->middleware('throttle:30,1');
+Route::get('/register', [C\RegisterController::class, 'show']);
+Route::post('/register', [C\RegisterController::class, 'store'])->middleware('throttle:5,1');
 Route::post('/logout', [C\AuthController::class, 'logout'])->name('logout');
 Route::post('/webhook/steadfast/{company}/{token}', [C\WebhookController::class, 'steadfast']);
 
@@ -24,6 +26,10 @@ Route::middleware('role:super_admin')->prefix('super')->group(function () {
     Route::get('/plans/{plan}/edit', [C\SuperController::class, 'editPlan']);
     Route::put('/plans/{plan}', [C\SuperController::class, 'savePlan']);
     Route::get('/payments', [C\SuperController::class, 'payments']);
+    Route::get('/registrations', [C\SuperController::class, 'registrations']);
+    Route::post('/registrations/methods', [C\SuperController::class, 'savePaymentMethods']);
+    Route::post('/registrations/{reg}/approve', [C\SuperController::class, 'approveRegistration']);
+    Route::post('/registrations/{reg}/reject', [C\SuperController::class, 'rejectRegistration']);
 });
 
 Route::middleware('role')->group(function () {

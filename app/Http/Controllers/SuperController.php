@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Company;
 use App\Models\Order;
 use App\Models\Plan;
+use App\Models\PlatformSetting;
+use App\Models\Registration;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -144,5 +146,49 @@ class SuperController extends Controller
     public function payments()
     {
         return view('super.payments', ['rows' => Subscription::with('company')->latest()->paginate(50)]);
+    }
+
+    // ---- self sign-ups from the login page ----
+    public function registrations(Request $r)
+    {
+        $tab = $r->get('tab', 'pending');
+        $rows = Registration::with('plan', 'company')->when($tab !== 'all', fn ($q) => $q->where('status', $tab))->latest()->paginate(30)->withQueryString();
+        return view('super.registrations', ['rows' => $rows, 'tab' => $tab, 'plans' => Plan::orderBy('price')->get(),
+            'methods' => PlatformSetting::paymentMethods(), 'pending' => Registration::where('status', 'pending')->count()]);
+    }
+
+    public function approveRegistration(Request $r, Registration $reg)
+    {
+        abort_unless($reg->status === 'pending', 422);
+        $d = $r->validate(['plan_id' => 'required|exists:plans,id', 'amount' => 'nullable|numeric|min:0', 'max_agents' => 'nullable|integer|min:0']);
+        if (User::where('email', $reg->admin_email)->exists()) return back()->with('err', "Email {$reg->admin_email} is already used by another user");
+        $plan = Plan::find($d['plan_id']);
+        $c = Company::create(['name' => $reg->company_name, 'phone' => $reg->phone, 'plan' => 'custom', 'features' => [],
+            'settings' => ['mask_phone' => true, 'dialer_gap' => 5, 'dialer_allowed' => true, 'auto_send_courier' => false]]);
+        $method = trim(($reg->payment_method ?? '') . ($reg->trx_id ? ' · TrxID ' . $reg->trx_id : '') . ($reg->sender_number ? ' · from ' . $reg->sender_number : ''), ' ·');
+        $c->applyPlan($plan, (float) ($d['amount'] ?? $reg->amount), $method ?: null, 'Online sign-up');
+        // super admin's own feature choice wins over the package defaults
+        $c->update(['features' => $this->features($r), 'max_agents' => $d['max_agents'] ?? $plan->max_agents]);
+        User::create(['company_id' => $c->id, 'name' => $reg->admin_name, 'email' => $reg->admin_email, 'password' => $reg->password, 'role' => 'admin']);
+        $reg->update(['status' => 'approved', 'company_id' => $c->id]);
+        return back()->with('ok', "{$reg->company_name} approved. They can log in now with {$reg->admin_email}.");
+    }
+
+    public function rejectRegistration(Request $r, Registration $reg)
+    {
+        abort_unless($reg->status === 'pending', 422);
+        $reg->update(['status' => 'rejected', 'note' => $r->input('note')]);
+        return back()->with('ok', 'Registration rejected');
+    }
+
+    public function savePaymentMethods(Request $r)
+    {
+        $rows = [];
+        foreach ((array) $r->input('methods', []) as $m) {
+            $name = trim($m['name'] ?? '');
+            if ($name !== '') $rows[] = ['name' => $name, 'info' => trim($m['info'] ?? '')];
+        }
+        PlatformSetting::put('payment_methods', $rows);
+        return back()->with('ok', 'Payment methods saved');
     }
 }
