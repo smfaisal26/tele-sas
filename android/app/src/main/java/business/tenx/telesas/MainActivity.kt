@@ -175,10 +175,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openExternal(uri: Uri) {
+        val scheme = uri.scheme?.lowercase()
+        if (scheme == "sip" || scheme == "callto") { openSip(uri); return }
         try {
             startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
-            toast(if (uri.scheme == "sip" || uri.scheme == "callto") "No IP/SIP calling app found. Install Zoiper / MizuDroid or change 'Call via'." else "No app can open this link")
+            toast("No app can open this link")
+        }
+    }
+
+    /** IP apps register in different ways: try VIEW / SENDTO sip:, then let the user pick a calling app for the number */
+    private fun openSip(uri: Uri) {
+        val tries = listOf(
+            Intent(Intent.ACTION_VIEW, uri),
+            Intent(Intent.ACTION_SENDTO, uri),
+        )
+        for (i in tries) {
+            if (i.resolveActivity(packageManager) != null) {
+                try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (_: Exception) {}
+            }
+        }
+        // fallback: plain number, Android shows every calling app (IP apps included) to choose from
+        val number = uri.schemeSpecificPart.substringBefore('@').removePrefix("//")
+        val pick = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)))
+        try {
+            startActivity(Intent.createChooser(pick, "Call with…"))
+        } catch (e: Exception) {
+            toast("No calling app found. Install Zoiper / MizuDroid or change 'Call via'.")
         }
     }
 
