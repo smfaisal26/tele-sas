@@ -13,24 +13,40 @@ use Illuminate\Support\Facades\DB;
 class OrderController extends Controller
 {
     protected function cid() { return auth()->user()->company_id; }
-    protected function own(Order $o) { abort_if((int) $o->company_id !== (int) $this->cid(), 404); }
+    /** team leader: only orders of his own agents (and his own) */
+    protected function teamIds(): ?array
+    {
+        $u = auth()->user();
+        return $u->isTL() ? [...$u->agents()->pluck('id')->map(fn ($i) => (int) $i)->all(), (int) $u->id] : null;
+    }
+
+    protected function base()
+    {
+        return Order::where('company_id', $this->cid())->when($this->teamIds(), fn ($q, $ids) => $q->whereIn('agent_id', $ids));
+    }
+
+    protected function own(Order $o)
+    {
+        abort_if((int) $o->company_id !== (int) $this->cid(), 404);
+        if ($ids = $this->teamIds()) abort_unless(in_array((int) $o->agent_id, $ids, true), 403);
+    }
 
     public function index(Request $r)
     {
         $status = $r->status ?? 'new';
-        $q = Order::where('company_id', $this->cid())->with('items', 'agent');
+        $q = $this->base()->with('items', 'agent');
         if ($status !== 'all') $q->where('status', $status);
         if ($r->q) $q->where(fn ($w) => $w->where('phone', 'like', "%{$r->q}%")->orWhere('customer_name', 'like', "%{$r->q}%")->orWhere('id', $r->q));
         if ($r->agent) $q->where('agent_id', $r->agent);
         if ($r->from) $q->whereDate('created_at', '>=', $r->from);
         if ($r->to) $q->whereDate('created_at', '<=', $r->to);
         $orders = $q->latest()->paginate(50)->withQueryString();
-        $counts = Order::where('company_id', $this->cid())->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status');
+        $counts = $this->base()->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status');
         // risk: previous returns per phone
         $phones = $orders->pluck('phone')->unique();
         $history = Order::where('company_id', $this->cid())->whereIn('phone', $phones)
             ->selectRaw("phone, sum(status='delivered') d, sum(status='returned') r, count(*) t")->groupBy('phone')->get()->keyBy('phone');
-        $agents = User::where('company_id', $this->cid())->where('role', 'agent')->get();
+        $agents = User::where('company_id', $this->cid())->where('role', 'agent')->when($this->teamIds(), fn ($q, $ids) => $q->whereIn('id', $ids))->get();
         return view('orders.index', compact('orders', 'counts', 'status', 'history', 'agents'));
     }
 
@@ -116,7 +132,7 @@ class OrderController extends Controller
     public function bulk(Request $r)
     {
         $r->validate(['ids' => 'required|array', 'action' => 'required']);
-        $orders = Order::where('company_id', $this->cid())->whereIn('id', $r->ids)->get();
+        $orders = $this->base()->whereIn('id', $r->ids)->get();
         if ($r->action === 'courier') {
             abort_unless(auth()->user()->hasPerm('courier'), 403);
             $sf = new Steadfast(auth()->user()->company);
