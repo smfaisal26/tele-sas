@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\Registration;
+use App\Models\ReferralCommission;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -166,7 +167,8 @@ class SuperController extends Controller
             $c = Company::find($reg->company_id);
             if (!$c) return back()->with('err', 'Company not found');
             $method = trim(($reg->payment_method ?? '') . ($reg->sender_number ? ' · from ' . $reg->sender_number : ''), ' ·');
-            $s = $c->applyPlan($plan, (float) ($d['amount'] ?? $reg->amount), $method ?: null, 'Renewal request');
+            $s = $c->applyPlan($plan, $paid = (float) ($d['amount'] ?? $reg->amount), $method ?: null, 'Renewal request');
+            ReferralCommission::award($c, $paid, 'renew');
             $c->update(['features' => $this->features($r), 'max_agents' => $d['max_agents'] ?? $plan->max_agents]);
             $reg->update(['status' => 'approved']);
             return back()->with('ok', "{$c->name} renewed till " . $s->ends_at->format('d M Y'));
@@ -175,7 +177,9 @@ class SuperController extends Controller
         $c = Company::create(['name' => $reg->company_name, 'phone' => $reg->phone, 'plan' => 'custom', 'features' => [],
             'settings' => ['mask_phone' => true, 'dialer_gap' => 5, 'dialer_allowed' => true, 'auto_send_courier' => false]]);
         $method = trim(($reg->payment_method ?? '') . ($reg->trx_id ? ' · TrxID ' . $reg->trx_id : '') . ($reg->sender_number ? ' · from ' . $reg->sender_number : ''), ' ·');
-        $c->applyPlan($plan, (float) ($d['amount'] ?? $reg->amount), $method ?: null, 'Online sign-up');
+        if ($reg->referral_code) $c->update(['referred_by' => Company::where('referral_code', $reg->referral_code)->value('id')]);
+        $c->applyPlan($plan, $paid = (float) ($d['amount'] ?? $reg->amount), $method ?: null, 'Online sign-up');
+        ReferralCommission::award($c, $paid, 'signup');
         // super admin's own feature choice wins over the package defaults
         $c->update(['features' => $this->features($r), 'max_agents' => $d['max_agents'] ?? $plan->max_agents]);
         User::create(['company_id' => $c->id, 'name' => $reg->admin_name, 'email' => $reg->admin_email, 'password' => $reg->password, 'role' => 'admin']);
@@ -204,5 +208,30 @@ class SuperController extends Controller
         }
         PlatformSetting::put('payment_methods', $rows);
         return back()->with('ok', 'Payment methods saved');
+    }
+
+    // ---- referral commissions ----
+    public function referrals(Request $r)
+    {
+        $cfg = PlatformSetting::get('referral', ['percent' => 0, 'on_renew' => false]);
+        $rows = ReferralCommission::with('company')->when($r->status, fn ($q, $s) => $q->where('status', $s))->latest()->paginate(50)->withQueryString();
+        $byCompany = ReferralCommission::selectRaw("company_id, sum(amount) total, sum(case when status='unpaid' then amount else 0 end) unpaid, count(*) n")
+            ->groupBy('company_id')->with('company')->get();
+        return view('super.referrals', compact('cfg', 'rows', 'byCompany'));
+    }
+
+    public function saveReferralSettings(Request $r)
+    {
+        $d = $r->validate(['percent' => 'required|numeric|min:0|max:100']);
+        PlatformSetting::put('referral', ['percent' => (float) $d['percent'], 'on_renew' => $r->boolean('on_renew')]);
+        return back()->with('ok', 'Referral settings saved');
+    }
+
+    public function payReferral(Request $r)
+    {
+        $q = ReferralCommission::where('status', 'unpaid');
+        if ($r->id) $q->where('id', $r->id); elseif ($r->company_id) $q->where('company_id', $r->company_id); else return back();
+        $n = $q->update(['status' => 'paid', 'paid_at' => now(), 'note' => $r->note]);
+        return back()->with('ok', "$n commission(s) marked as paid");
     }
 }

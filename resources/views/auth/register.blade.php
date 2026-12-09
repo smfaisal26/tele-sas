@@ -18,6 +18,7 @@
       <div><label class="lbl">Email (for login)</label><input class="inp" type="email" name="admin_email" value="{{ old('admin_email') }}" required></div>
       <div><label class="lbl">Password</label><input class="inp" type="password" name="password" required minlength="6"></div>
       <div><label class="lbl">Confirm password</label><input class="inp" type="password" name="password_confirmation" required minlength="6"></div>
+      <div><label class="lbl">Referral code (optional)</label><input class="inp uppercase" name="referral_code" value="{{ old('referral_code', session('ref')) }}" placeholder="e.g. TXAB12CD"></div>
     </div>
 
     <div class="font-semibold border-b pb-1">2. Choose package</div>

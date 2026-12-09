@@ -48,6 +48,23 @@
     <div class="text-xs text-slate-500">New days are added after your current expiry date, so you don't lose any remaining days.</div>
   </form>
   @endif
+  <div class="card p-4 space-y-2">
+    <div class="font-semibold text-lg">🤝 Refer & earn</div>
+    @if(($refCfg['percent'] ?? 0) > 0)<div class="text-sm">Get <b>{{ (float) $refCfg['percent'] }}%</b> commission when a company you refer pays{{ !empty($refCfg['on_renew']) ? ' (sign-up and every renewal)' : ' (first payment)' }}.</div>@endif
+    <div class="flex flex-wrap gap-2 items-center text-sm">Your code: <b class="font-mono text-lg text-indigo-700">{{ $refCode }}</b></div>
+    <div class="flex gap-2"><input class="inp text-sm" id="refLink" readonly value="{{ url('/register?ref=' . $refCode) }}"><button type="button" class="btn btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied ✓'">Copy link</button></div>
+    @php $earned = $commissions->sum('amount'); $unpaid = $commissions->where('status', 'unpaid')->sum('amount'); @endphp
+    <div class="grid grid-cols-3 gap-2 text-center text-sm">
+      <div class="p-2 rounded bg-slate-50"><div class="text-xs text-slate-500">Referred</div><b>{{ $referred->count() }}</b></div>
+      <div class="p-2 rounded bg-slate-50"><div class="text-xs text-slate-500">Total earned</div><b>৳{{ number_format($earned) }}</b></div>
+      <div class="p-2 rounded bg-amber-50"><div class="text-xs text-slate-500">Not paid yet</div><b>৳{{ number_format($unpaid) }}</b></div>
+    </div>
+    @if($commissions->count())
+    <table class="tbl"><tr><th>Date</th><th>Company</th><th>Paid</th><th>Commission</th><th>Status</th></tr>
+      @foreach($commissions as $m)<tr><td class="text-xs">{{ $m->created_at->timezone('Asia/Dhaka')->format('d M y') }}</td><td>{{ $m->from_name }} <span class="text-xs text-slate-500">({{ $m->type }})</span></td><td>৳{{ number_format($m->base_amount) }}</td><td>৳{{ number_format($m->amount) }} <span class="text-xs">({{ (float) $m->percent }}%)</span></td><td><span class="badge {{ $m->status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800' }}">{{ ucfirst($m->status) }}</span></td></tr>@endforeach
+    </table>
+    @endif
+  </div>
   @if($requests->count())
   <div class="card overflow-x-auto"><div class="p-3 font-semibold border-b">Renewal requests</div>
     <table class="tbl"><tr><th>Date</th><th>Package</th><th>Amount</th><th>Method</th><th>Status</th></tr>

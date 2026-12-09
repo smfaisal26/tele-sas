@@ -32,7 +32,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
     <nav class="p-2 text-sm space-y-0.5">
       @php($links = [])
       @if($u->isSuper())
-        @php($links = ['/super' => '🏢 Companies', '/super/companies/create' => '+ New Company', '/super/plans' => '📦 Packages', '/super/registrations' => '📝 Sign-ups / Renew' . (($n = \App\Models\Registration::where('status', 'pending')->count()) ? " ($n)" : ''), '/super/payments' => '💳 Payments', '/super/payment-methods' => '🏦 Payment Methods'])
+        @php($links = ['/super' => '🏢 Companies', '/super/companies/create' => '+ New Company', '/super/plans' => '📦 Packages', '/super/registrations' => '📝 Sign-ups / Renew' . (($n = \App\Models\Registration::where('status', 'pending')->count()) ? " ($n)" : ''), '/super/payments' => '💳 Payments', '/super/payment-methods' => '🏦 Payment Methods', '/super/referrals' => '🤝 Referrals'])
       @elseif($u->isAgent())
         @php($links = ['/dialer/dashboard' => '📊 Dashboard', '/dialer/lists' => '📋 Lead List', '/dialer' => '📞 Dialer', '/dialer/followups' => '⏰ Follow-ups', '/dialer/manual-order' => '➕ New Order', '/dialer/orders' => '📦 My Orders', '/wallet' => '💰 Wallet'])
       @else

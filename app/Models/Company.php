@@ -39,6 +39,16 @@ class Company extends Model
             'starts_at' => $start, 'ends_at' => $end, 'method' => $method, 'note' => $note]);
     }
 
+    /** this company's referral code (made on first use) */
+    public function referralCode(): string
+    {
+        if (!$this->referral_code) {
+            do { $code = 'TX' . strtoupper(\Illuminate\Support\Str::random(6)); } while (static::where('referral_code', $code)->exists());
+            $this->forceFill(['referral_code' => $code])->save();
+        }
+        return $this->referral_code;
+    }
+
     public function hasFeature(string $f): bool { return (bool) (($this->features ?? [])[$f] ?? false); }
 
     // how the Call button opens a calling app

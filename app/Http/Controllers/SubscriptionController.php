@@ -25,6 +25,10 @@ class SubscriptionController extends Controller
         return view('subscription', [
             'company' => $company, 'plans' => Plan::where('active', true)->orderBy('price')->get(),
             'methods' => PlatformSetting::paymentMethods(),
+            'refCode' => $company->referralCode(),
+            'refCfg' => PlatformSetting::get('referral', []),
+            'referred' => \App\Models\Company::where('referred_by', $company->id)->latest()->get(['id', 'name', 'created_at']),
+            'commissions' => \App\Models\ReferralCommission::where('company_id', $company->id)->latest()->limit(50)->get(),
             'requests' => Registration::where('company_id', $company->id)->where('type', 'renew')->with('plan')->latest()->limit(10)->get(),
         ]);
     }

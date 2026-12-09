@@ -33,6 +33,9 @@ Route::middleware('role:super_admin')->prefix('super')->group(function () {
     Route::get('/payments', [C\SuperController::class, 'payments']);
     Route::get('/registrations', [C\SuperController::class, 'registrations']);
     Route::get('/payment-methods', [C\SuperController::class, 'paymentMethods']);
+    Route::get('/referrals', [C\SuperController::class, 'referrals']);
+    Route::post('/referrals/settings', [C\SuperController::class, 'saveReferralSettings']);
+    Route::post('/referrals/pay', [C\SuperController::class, 'payReferral']);
     Route::post('/payment-methods', [C\SuperController::class, 'savePaymentMethods']);
     Route::post('/registrations/{reg}/approve', [C\SuperController::class, 'approveRegistration']);
     Route::post('/registrations/{reg}/reject', [C\SuperController::class, 'rejectRegistration']);
