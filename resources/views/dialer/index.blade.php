@@ -23,8 +23,12 @@
   @endif
 </div>
 
+@if($activeGroup)
+<div class="card p-2 mb-4 flex flex-wrap items-center gap-2 text-sm bg-indigo-50">📋 Calling list: <b>{{ $activeGroup->name }}</b>@if($activeGroup->product)<span class="badge bg-amber-100 text-amber-800">{{ $activeGroup->product->name }}</span>@endif
+  <a href="/dialer/lists" class="btn btn-sm btn-gray ml-auto">Change list</a><a href="/dialer/lists/0/call" class="btn btn-sm btn-gray">All lists</a></div>
+@endif
 @if(!$lead)
-  <div class="card p-10 text-center text-slate-500">🎉 No leads in your queue right now. Ask your admin/team leader to assign more.</div>
+  <div class="card p-10 text-center text-slate-500">@if($activeGroup)🎉 This list is finished (or the rest are waiting for retry). <a class="text-indigo-600" href="/dialer/lists">Pick another list →</a>@else🎉 No leads in your queue right now. Ask your admin/team leader to assign more.@endif</div>
 @else
 @php($p = $lead->group?->product)
 <div class="grid lg:grid-cols-3 gap-4">

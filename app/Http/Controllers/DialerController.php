@@ -26,11 +26,13 @@ class DialerController extends Controller
     protected function nextLead(): ?Lead
     {
         $me = $this->me();
+        // agent may pick one lead list (group) from "Lead List" -> dialer only takes numbers from it
+        $grp = session('dialer_group');
+        $base = fn () => $me->limitLeads(Lead::where('assigned_to', $me->id))->when($grp, fn ($q) => $q->where('lead_group_id', $grp));
         if ($id = session('current_lead')) {
-            $l = $me->limitLeads(Lead::where('assigned_to', $me->id))->find($id);
+            $l = $base()->find($id);
             if ($l) return $l;
         }
-        $base = fn () => $me->limitLeads(Lead::where('assigned_to', $me->id));
         $lead = $base()->whereNotNull('callback_at')->where('callback_at', '<=', now())
                 ->whereIn('status', Lead::FOLLOW)->orderBy('callback_at')->first()
             ?? $base()->where('status', 'new')->orderByRaw('last_called_at is not null, last_called_at')->orderBy('id')->first()
@@ -56,7 +58,32 @@ class DialerController extends Controller
         $mask = $company->setting('mask_phone', true);
         $products = Product::where('company_id', $me->company_id)->where('active', true)
             ->when($me->productScope(), fn ($q, $ids) => $q->whereIn('id', $ids))->get();
-        return view('dialer.index', compact('lead', 'orders', 'auto', 'autoAllowed', 'gap', 'mask', 'products', 'company'));
+        $activeGroup = session('dialer_group') ? \App\Models\LeadGroup::with('product')->find(session('dialer_group')) : null;
+        return view('dialer.index', compact('lead', 'orders', 'auto', 'autoAllowed', 'gap', 'mask', 'products', 'company', 'activeGroup'));
+    }
+
+    /** agent's lead lists (groups that have numbers assigned to this agent) */
+    public function lists()
+    {
+        $me = $this->me();
+        $rows = $me->limitLeads(Lead::where('assigned_to', $me->id))
+            ->selectRaw('lead_group_id, count(*) c, sum(case when attempts > 0 then 1 else 0 end) knocked, sum(case when status = ? then 1 else 0 end) fresh', ['new'])
+            ->groupBy('lead_group_id')->get()->keyBy(fn ($x) => (int) $x->lead_group_id);
+        $groups = \App\Models\LeadGroup::whereIn('id', $rows->keys())->with('product')->latest('id')->get();
+        $active = (int) session('dialer_group');
+        return view('dialer.lists', compact('groups', 'rows', 'active'));
+    }
+
+    /** start calling one list in the dialer (group 0 = all my lists) */
+    public function useList(int $group)
+    {
+        $me = $this->me();
+        if ($group) {
+            abort_unless(Lead::where('assigned_to', $me->id)->where('lead_group_id', $group)->exists(), 404);
+            session(['dialer_group' => $group]);
+        } else session()->forget('dialer_group');
+        session()->forget('current_lead');
+        return redirect('/dialer');
     }
 
     /** agent's own dashboard */
