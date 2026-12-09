@@ -148,6 +148,19 @@ class DialerController extends Controller
         return redirect('/dialer');
     }
 
+    /** customer parcel success % from courier panel (loaded by the dialer page in background) */
+    public function courierCheck(Lead $lead)
+    {
+        $this->myLead($lead);
+        $c = $this->me()->company;
+        $own = Order::where('company_id', $c->id)->where('phone', $lead->phone)
+            ->selectRaw("sum(status='delivered') d, sum(status in ('returned','cancelled')) r, count(*) t")->first();
+        return response()->json([
+            'steadfast' => $c->hasFeature('courier') ? \App\Services\CourierCheck::steadfast($c, $lead->phone) : ['error' => 'not_configured'],
+            'own' => ['delivered' => (int) $own->d, 'returned' => (int) $own->r, 'total' => (int) $own->t],
+        ]);
+    }
+
     /** agent picks own calling app (empty = company default) */
     public function callVia(Request $r)
     {

@@ -35,6 +35,7 @@
           <div class="text-2xl font-bold">{{ $lead->name ?: 'Customer' }}</div>
           <div class="text-lg tracking-wider select-none" oncopy="return false">{{ $mask ? \App\Models\Lead::mask($lead->phone) : $lead->phone }}</div>
           <div class="text-sm text-slate-500">{{ $lead->address }}</div>
+          <div id="parcelBox" class="mt-2 text-xs text-slate-500">📦 Checking parcel history…</div>
           <div class="mt-1 text-xs"><span class="badge">{{ $lead->group->name ?? '' }}</span> <span class="badge">Try #{{ $lead->attempts + 1 }}</span>
             @if($lead->callback_at)<span class="badge bg-amber-100 text-amber-800">Callback {{ $lead->callback_at->format('d M h:i A') }}</span>@endif
             @if($orders->count())<span class="badge bg-red-100 text-red-700">Previous orders: {{ $orders->count() }}</span>@endif
@@ -120,6 +121,26 @@
       if (left <= 0) { stopAuto(); sessionStorage.setItem(key, 1); window.location.href = document.getElementById('callBtn').href; }
     }, 1000);
   }
+</script>
+@endif
+@if($lead)
+<script>
+  // customer parcel success % (Steadfast panel + our own orders), loaded in background
+  fetch('/dialer/{{ $lead->id }}/courier-check', {headers: {'Accept': 'application/json'}}).then(r => r.json()).then(d => {
+    const box = document.getElementById('parcelBox'); if (!box) return;
+    const parts = []; const sf = d.steadfast || {};
+    if (sf.total !== undefined) {
+      if (sf.total === 0) parts.push('<span class="badge">Steadfast: new customer (0 parcels)</span>');
+      else {
+        const r = sf.ratio, cls = r >= 80 ? 'bg-green-100 text-green-700' : (r >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700');
+        parts.push(`<span class="badge ${cls}">Steadfast success ${r}%</span> <span>${sf.total} parcels · ✅ ${sf.delivered} delivered · ❌ ${sf.cancelled} cancelled</span>`);
+      }
+    } else if (sf.error === 'login_failed') parts.push('<span class="text-red-600">Steadfast panel login failed (check Settings)</span>');
+    else if (sf.error && sf.error !== 'not_configured') parts.push('<span>Steadfast check unavailable now</span>');
+    const o = d.own || {};
+    if (o.total) parts.push(`<span class="badge">Our orders: ${o.total} · delivered ${o.delivered} · returned/cancelled ${o.returned}</span>`);
+    box.innerHTML = parts.length ? parts.join('<br>') : '';
+  }).catch(() => { const b = document.getElementById('parcelBox'); if (b) b.textContent = ''; });
 </script>
 @endif
 <script>document.getElementById('callBtn')?.addEventListener('click', () => sessionStorage.setItem('dialed_{{ $lead?->id }}', 1));</script>

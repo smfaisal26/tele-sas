@@ -26,6 +26,14 @@
   <div><label class="lbl">API Key</label><input class="inp" name="steadfast_key" value="{{ $company->setting('steadfast_key') }}"></div>
   <div><label class="lbl">Secret Key {{ $company->setting('steadfast_secret') ? '(saved — leave empty to keep)' : '' }}</label><input class="inp" type="password" name="steadfast_secret"></div>
 </div>
+<div class="p-3 rounded-lg bg-slate-50 space-y-2">
+  <div class="text-sm font-semibold">📊 Customer parcel success % in Dialer (Steadfast merchant panel login)</div>
+  <div class="text-xs text-slate-500">Steadfast gives this only inside the merchant panel, so we log in with your panel email & password to read a customer's delivered / cancelled count. Leave empty to turn off.</div>
+  <div class="grid sm:grid-cols-2 gap-3">
+    <div><label class="lbl">Panel login email</label><input class="inp" name="sf_panel_email" value="{{ $company->setting('sf_panel_email') }}" autocomplete="off"></div>
+    <div><label class="lbl">Panel password {{ $company->setting('sf_panel_password') ? '(saved — leave empty to keep)' : '' }}</label><input class="inp" type="password" name="sf_panel_password" autocomplete="new-password"></div>
+  </div>
+</div>
 @if($company->setting('webhook_token'))
 <div class="text-xs bg-slate-100 p-2 rounded break-all">Webhook URL (Steadfast panel → API → Webhook): <b>{{ url('/webhook/steadfast/'.$company->id.'/'.$company->setting('webhook_token')) }}</b></div>
 @endif
