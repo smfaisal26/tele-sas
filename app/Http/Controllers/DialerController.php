@@ -238,7 +238,6 @@ class DialerController extends Controller
             $it = ['product_id' => $pid, 'qty' => $qty];
             $p = $products[$it['product_id']] ?? null;
             if (!$p) continue;
-            if ($p->stock < $it['qty']) return back()->withInput()->with('err', "{$p->name}: only {$p->stock} in stock");
             $price = $p->salePrice();
             $sub += $price * $it['qty'];
             $delivery = max($delivery, $d['area'] === 'inside' ? $p->delivery_inside : $p->delivery_outside);
