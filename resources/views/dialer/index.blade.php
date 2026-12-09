@@ -129,7 +129,11 @@
   fetch('/dialer/{{ $lead->id }}/courier-check', {headers: {'Accept': 'application/json'}}).then(r => r.json()).then(d => {
     const box = document.getElementById('parcelBox'); if (!box) return;
     const parts = []; const sf = d.steadfast || {};
-    if (sf.total !== undefined) {
+    if (sf.volume !== undefined) {
+      const r = sf.ratio, cls = r >= 80 ? 'bg-green-100 text-green-700' : (r >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700');
+      if (!sf.volume || sf.volume === '0') parts.push('<span class="badge">Steadfast: new customer (no parcels yet)</span>');
+      else parts.push(`<span class="badge ${cls}">Steadfast success ${r}%</span> <span>Parcels: ${sf.volume} · ❌ cancel ${sf.cancel_ratio}%</span>` + (sf.reports ? ` <span class="badge bg-red-100 text-red-700">⚠ ${sf.reports} fraud report(s)</span>` : ''));
+    } else if (sf.total !== undefined) {
       if (sf.total === 0) parts.push('<span class="badge">Steadfast: new customer (0 parcels)</span>');
       else {
         const r = sf.ratio, cls = r >= 80 ? 'bg-green-100 text-green-700' : (r >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700');

@@ -28,11 +28,18 @@ class CourierCheck
                 $data = self::fetch($jar, $phone);
             }
             if ($data === null) return ['error' => 'fetch_failed'];
+            // new panel format: delivery_ratio / cancellation_ratio / volume_range / fraud_reports
+            if (isset($data['delivery_ratio'])) {
+                return ['ratio' => (int) round($data['delivery_ratio']), 'cancel_ratio' => (int) round($data['cancellation_ratio'] ?? 0),
+                    'volume' => (string) ($data['volume_range'] ?? ''), 'reports' => (int) ($data['fraud_reports'] ?? 0),
+                    'checked_at' => now()->format('d M h:i A')];
+            }
+            // old format: total_delivered / total_cancelled
             $ok = (int) ($data['total_delivered'] ?? 0);
             $cancel = (int) ($data['total_cancelled'] ?? 0);
             $total = $ok + $cancel;
             return ['delivered' => $ok, 'cancelled' => $cancel, 'total' => $total,
-                'ratio' => $total ? round($ok * 100 / $total) : null, 'checked_at' => now()->format('d M h:i A')];
+                'ratio' => $total ? (int) round($ok * 100 / $total) : null, 'checked_at' => now()->format('d M h:i A')];
         })();
         if (!isset($res['error'])) Cache::put($key, $res, now()->addHours(12)); // only good results are cached
         return $res;
@@ -61,7 +68,7 @@ class CourierCheck
         [$code, $body] = self::curl($jar, 'https://steadfast.com.bd/user/frauds/check/' . $phone);
         if ($code !== 200) return null;
         $j = json_decode($body, true);
-        return is_array($j) && (isset($j['total_delivered']) || isset($j['total_cancelled'])) ? $j : null;
+        return is_array($j) && (isset($j['delivery_ratio']) || isset($j['total_delivered']) || isset($j['total_cancelled'])) ? $j : null;
     }
 
     protected static function login(string $jar, string $email, string $pass): bool
