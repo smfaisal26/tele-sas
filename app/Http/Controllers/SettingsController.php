@@ -18,6 +18,10 @@ class SettingsController extends Controller
         $c = auth()->user()->company;
         $s = $c->settings ?? [];
         $s['mask_phone'] = $r->boolean('mask_phone');
+        $s['call_via'] = array_key_exists((string) $r->call_via, \App\Models\Company::CALL_VIA) ? $r->call_via : 'tel';
+        $s['call_format'] = in_array($r->call_format, ['local', '880', 'plus880']) ? $r->call_format : 'local';
+        $s['call_prefix'] = preg_replace('/[^0-9*#+]/', '', (string) $r->call_prefix);
+        $s['sip_domain'] = preg_replace('/[^A-Za-z0-9.:-]/', '', (string) $r->sip_domain);
         if ($c->hasFeature('auto_dialer')) {
             $s['dialer_allowed'] = $r->boolean('dialer_allowed');
             $s['dialer_gap'] = max(0, min(120, (int) $r->dialer_gap));

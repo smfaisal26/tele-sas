@@ -97,7 +97,7 @@ class DialerController extends Controller
         $this->myLead($lead);
         session(['call_started' => now()->timestamp, 'current_lead' => $lead->id]);
         $this->me()->forceFill(['live_status' => 'on_call'])->save();
-        return redirect()->away('tel:' . $lead->phone);
+        return redirect()->away($this->me()->company->callLink($lead->phone, $this->me()->call_via));
     }
 
     public function whatsapp(Lead $lead)
@@ -146,6 +146,14 @@ class DialerController extends Controller
         session()->forget(['current_lead', 'call_started']);
         $this->me()->forceFill(['live_status' => 'ready'])->save();
         return redirect('/dialer');
+    }
+
+    /** agent picks own calling app (empty = company default) */
+    public function callVia(Request $r)
+    {
+        $v = array_key_exists((string) $r->call_via, \App\Models\Company::CALL_VIA) ? $r->call_via : null;
+        $this->me()->forceFill(['call_via' => $v])->save();
+        return back()->with('ok', 'Calling app saved');
     }
 
     public function toggleAuto()

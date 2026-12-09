@@ -42,6 +42,7 @@ Route::middleware('role:agent')->prefix('dialer')->group(function () {
     Route::get('/orders', [C\DialerController::class, 'myOrders']);
     Route::get('/followups', [C\DialerController::class, 'followups']);
     Route::get('/dashboard', [C\DialerController::class, 'dashboard']);
+    Route::post('/call-via', [C\DialerController::class, 'callVia']);
     Route::get('/{lead}/call', [C\DialerController::class, 'call']);
     Route::get('/{lead}/open', [C\DialerController::class, 'callNow']);
     Route::get('/{lead}/whatsapp', [C\DialerController::class, 'whatsapp']);

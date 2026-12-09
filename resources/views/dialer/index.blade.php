@@ -9,6 +9,13 @@
   @else
     <form method="post" action="/dialer/live">@csrf<input type="hidden" name="status" value="break"><button class="btn btn-amber btn-sm">☕ Take break</button></form>
   @endif
+  <form method="post" action="/dialer/call-via" class="flex items-center gap-1 text-sm">@csrf<span>📲 Call via</span>
+    <select name="call_via" class="inp !w-auto !py-1 text-sm" onchange="this.form.submit()">
+      <option value="">Company default ({{ ['tel' => 'Phone', 'sip' => 'IP/SIP app', 'callto' => 'PC softphone'][$company->setting('call_via', 'tel')] ?? 'Phone' }})</option>
+      <option value="tel" @selected($me->call_via === 'tel')>Phone dialer</option>
+      <option value="sip" @selected($me->call_via === 'sip')>IP app (Zoiper / MicroSIP / Brilliant)</option>
+      <option value="callto" @selected($me->call_via === 'callto')>PC softphone (callto)</option>
+    </select></form>
   @if($autoAllowed)
   <form method="post" action="/dialer/auto" class="ml-auto">@csrf
     <button class="btn btn-sm {{ $auto ? 'btn-green' : 'btn-gray' }}">⚡ Auto Dialer: {{ $auto ? 'ON' : 'OFF' }}</button>

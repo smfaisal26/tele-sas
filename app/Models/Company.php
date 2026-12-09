@@ -41,5 +41,25 @@ class Company extends Model
 
     public function hasFeature(string $f): bool { return (bool) (($this->features ?? [])[$f] ?? false); }
 
+    // how the Call button opens a calling app
+    public const CALL_VIA = [
+        'tel' => 'Mobile phone dialer (or the app set as default phone app)',
+        'sip' => 'IP / SIP app – Zoiper, MicroSIP, Brilliant, Linphone… (sip: link)',
+        'callto' => 'PC softphone – MicroSIP / Skype style (callto: link)',
+    ];
+
+    /** link that starts a call for this number */
+    public function callLink(string $phone, ?string $via = null): string
+    {
+        $via = array_key_exists((string) $via, self::CALL_VIA) ? $via : $this->setting('call_via', 'tel');
+        $num = match ($this->setting('call_format', 'local')) {
+            '880' => '88' . $phone, 'plus880' => '+88' . $phone, default => $phone,
+        };
+        $num = $this->setting('call_prefix', '') . $num;
+        if ($via === 'sip') return 'sip:' . $num . (($d = $this->setting('sip_domain')) ? '@' . $d : '');
+        if ($via === 'callto') return 'callto:' . $num;
+        return 'tel:' . $num;
+    }
+
     public function setting(string $k, $default = null) { return ($this->settings ?? [])[$k] ?? $default; }
 }
