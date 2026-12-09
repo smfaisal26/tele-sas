@@ -39,7 +39,7 @@
 
     <div id="payBox" class="space-y-3">
       <div class="font-semibold border-b pb-1">3. Payment</div>
-      <div class="p-3 rounded-lg bg-amber-50 text-sm">Pay <b>৳<span id="payAmt">0</span></b> with one of the methods below, then enter the sender number and Transaction ID.</div>
+      <div class="p-3 rounded-lg bg-amber-50 text-sm">Pay <b>৳<span id="payAmt">0</span></b> with one of the methods below, then enter the number you paid from.</div>
       <div class="grid sm:grid-cols-2 gap-2">
         @forelse($methods as $m)
         <label class="card p-3 cursor-pointer flex gap-2 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500">
@@ -50,10 +50,7 @@
         <div class="text-slate-500 text-sm">Payment methods are not set yet. Please contact us.</div>
         @endforelse
       </div>
-      <div class="grid sm:grid-cols-2 gap-3">
-        <div><label class="lbl">Sender number / account</label><input class="inp payI" name="sender_number" value="{{ old('sender_number') }}"></div>
-        <div><label class="lbl">Transaction ID (TrxID)</label><input class="inp payI" name="trx_id" value="{{ old('trx_id') }}"></div>
-      </div>
+      <div class="sm:w-1/2"><label class="lbl">Sender number / account (the number you paid from)</label><input class="inp payI" name="sender_number" value="{{ old('sender_number') }}"></div>
     </div>
 
     <button class="btn w-full justify-center">Submit registration</button>

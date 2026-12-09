@@ -33,7 +33,7 @@ class RegisterController extends Controller
             'plan_id' => ['required', Rule::exists('plans', 'id')->where('active', true)],
             'payment_method' => [$free ? 'nullable' : 'required', Rule::in($methods)],
             'sender_number' => [$free ? 'nullable' : 'required', 'max:30'],
-            'trx_id' => [$free ? 'nullable' : 'required', 'max:60'],
+            'trx_id' => 'nullable|max:60',
         ], ['admin_email.unique' => 'This email is already registered or waiting for approval.']);
         Registration::create([
             'company_name' => $d['company_name'], 'phone' => $d['phone'], 'admin_name' => $d['admin_name'],
