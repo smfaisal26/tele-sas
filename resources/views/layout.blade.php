@@ -60,7 +60,6 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
       <div class="font-semibold">@yield('title')</div>
       <div class="flex items-center gap-3 text-sm">
         <a href="/profile" class="hidden sm:inline hover:underline">{{ $u->name }} <span class="badge">{{ $u->roleLabel() }}</span></a>
-        @if(session('impersonator'))<form method="post" action="/logout">@csrf<button class="btn btn-gray btn-sm">↩ Back to Super</button></form>@endif
         <form method="post" action="/logout">@csrf<input type="hidden" name="full" value="1"><button class="btn btn-red btn-sm">🚪 Logout</button></form>
       </div>
     </header>
