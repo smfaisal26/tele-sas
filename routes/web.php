@@ -69,8 +69,8 @@ Route::middleware('role:admin,manager,team_leader')->group(function () {
     Route::post('/users/{user}/toggle', [C\UserController::class, 'toggle']);
 });
 
-// Admin + manager (permission based)
-Route::middleware('role:admin,manager')->group(function () {
+// Admin + manager + team leader (permission based: only what is ticked)
+Route::middleware('role:admin,manager,team_leader')->group(function () {
     Route::middleware('perm:products')->group(function () {
         Route::resource('products', C\ProductController::class)->except('show');
         Route::post('/products/{product}/stock', [C\ProductController::class, 'stock']);

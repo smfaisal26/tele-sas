@@ -16,7 +16,7 @@
 <div><div class="lbl">Products this agent will work on (agents only — none ticked = all products)</div>
 <div class="grid sm:grid-cols-3 gap-2">@foreach($products as $p)<label class="flex items-center gap-2 p-2 border rounded-lg text-sm"><input type="checkbox" name="product_ids[]" value="{{ $p->id }}" @checked(in_array($p->id, array_map('intval', $user->product_ids ?? [])))> {{ $p->name }}</label>@endforeach</div>
 <div class="text-xs text-slate-500 mt-1">Agent will only get numbers from lists of these products, and can only order these products.</div></div>
-@if(auth()->user()->isAdmin())<div><div class="lbl">Manager permissions (Admin has all)</div>
+@if(auth()->user()->isAdmin())<div><div class="lbl">Manager / Team Leader permissions (Admin has all)</div>
 <div class="grid sm:grid-cols-3 gap-2">@foreach(\App\Models\User::PERMS as $k => $l)<label class="flex items-center gap-2 p-2 border rounded-lg text-sm"><input type="checkbox" name="permissions[]" value="{{ $k }}" @checked(in_array($k, $user->permissions ?? []))> {{ $l }}</label>@endforeach</div></div>@endif
 <button class="btn">Save</button>
 </form>

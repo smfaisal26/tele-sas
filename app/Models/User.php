@@ -47,7 +47,8 @@ class User extends Authenticatable
     public function hasPerm(string $ability): bool
     {
         if ($this->role === 'admin') return true; // company owner admin: full
-        if ($this->role === 'manager') return in_array($ability, $this->permissions ?? []);
+        // manager and team leader: only the ticked permissions
+        if (in_array($this->role, ['manager', 'team_leader'])) return in_array($ability, $this->permissions ?? []);
         return false;
     }
 
