@@ -43,6 +43,9 @@ class DialerController extends Controller
     public function index()
     {
         $me = $this->me();
+        // opening the dialer = agent is working (offline only after logout); a call that was left open also ends here
+        if (in_array($me->live_status, ['offline', null, 'on_call']) && !session('call_started')) $me->forceFill(['live_status' => 'ready'])->save();
+        elseif (!$me->live_status || $me->live_status === 'offline') $me->forceFill(['live_status' => 'ready'])->save();
         $company = $me->company;
         $lead = $this->nextLead();
         $lead?->load('calls.agent', 'group.product');

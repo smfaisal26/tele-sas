@@ -3,7 +3,7 @@
 @section('content')
 @php($me = auth()->user())
 <div class="card p-3 mb-4 flex flex-wrap items-center gap-3">
-  <div class="text-sm">My status: <span class="badge">{{ $me->live_status }}</span></div>
+  <div class="text-sm">My status: <span class="badge {{ ['ready' => 'bg-green-100 text-green-700', 'break' => 'bg-amber-100 text-amber-800', 'on_call' => 'bg-indigo-100 text-indigo-700'][$me->live_status] ?? '' }}">{{ ['ready' => '🟢 Ready', 'break' => '☕ On break', 'on_call' => '📞 On call'][$me->live_status] ?? ucfirst((string) $me->live_status) }}</span></div>
   @if($me->live_status === 'break')
     <form method="post" action="/dialer/live">@csrf<input type="hidden" name="status" value="ready"><button class="btn btn-green btn-sm">▶ Resume (Ready)</button></form>
   @else
