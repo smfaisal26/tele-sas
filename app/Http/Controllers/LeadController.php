@@ -232,6 +232,20 @@ class LeadController extends Controller
         return back()->with('ok', "$n numbers taken back (now unassigned)");
     }
 
+    /** delete an agent's not-finished numbers (optionally of one list), or selected ones. Called/ordered numbers are kept. */
+    public function deleteNumbers(Request $r)
+    {
+        $q = Lead::where('company_id', $this->cid());
+        if ($r->ids) $q->whereIn('id', $r->ids);
+        elseif ($r->from_agent) {
+            $q->where('assigned_to', $r->from_agent)->whereIn('status', ['new', ...Lead::FOLLOW, ...Lead::RETRY]);
+            if ($r->from_group) $q->where('lead_group_id', $r->from_group);
+        } else return back()->with('err', 'Select leads or an agent');
+        if (auth()->user()->isTL()) $q->whereIn('assigned_to', auth()->user()->agents()->pluck('id'));
+        $n = $q->delete();
+        return back()->with('ok', "$n numbers deleted");
+    }
+
     public function show(Lead $lead)
     {
         abort_if((int) $lead->company_id !== (int) $this->cid(), 404);
