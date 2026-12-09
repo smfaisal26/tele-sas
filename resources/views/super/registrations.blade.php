@@ -11,7 +11,7 @@
   @forelse($rows as $g)
   <div class="card p-4">
     <div class="flex flex-wrap justify-between gap-2">
-      <div><div class="font-bold text-lg">{{ $g->company_name }}</div>
+      <div><div class="font-bold text-lg">{{ $g->company_name }} <span class="badge {{ $g->type === 'renew' ? 'bg-sky-100 text-sky-700' : 'bg-purple-100 text-purple-700' }}">{{ $g->type === 'renew' ? '🔄 Renewal' : '🆕 New sign-up' }}</span></div>
         <div class="text-sm">{{ $g->admin_name }} · {{ $g->admin_email }} · {{ $g->phone }}</div>
         <div class="text-xs text-slate-500">{{ $g->created_at->timezone('Asia/Dhaka')->format('d M Y, h:i A') }}</div></div>
       <span class="badge h-fit {{ ['pending' => 'bg-amber-100 text-amber-800', 'approved' => 'bg-green-100 text-green-700', 'rejected' => 'bg-red-100 text-red-700'][$g->status] ?? '' }}">{{ ucfirst($g->status) }}</span>
@@ -25,7 +25,7 @@
     @if($g->note)<div class="text-xs text-red-700 mt-1">Note: {{ $g->note }}</div>@endif
     @if($g->company)<div class="text-sm mt-1">🏢 Company: <a class="text-indigo-600" href="/super/companies/{{ $g->company_id }}/edit">{{ $g->company->name }}</a></div>@endif
     @if($g->status === 'pending')
-    <details class="mt-3"><summary class="btn btn-green btn-sm cursor-pointer list-none inline-flex">✅ Verify payment & approve</summary>
+    <details class="mt-3"><summary class="btn btn-green btn-sm cursor-pointer list-none inline-flex">✅ Verify payment & {{ $g->type === 'renew' ? 'renew' : 'approve' }}</summary>
       <form method="post" action="/super/registrations/{{ $g->id }}/approve" class="mt-2 space-y-2 border rounded-lg p-3">@csrf
         <div class="text-xs text-slate-600">First check in your bKash/Nagad/bank that ৳{{ number_format($g->amount) }} came from <b>{{ $g->sender_number ?: '—' }}</b>.</div>
         <div class="grid sm:grid-cols-3 gap-2">
@@ -33,8 +33,8 @@
           <div><label class="lbl">Amount received (৳)</label><input class="inp" type="number" step="0.01" name="amount" value="{{ (float) $g->amount }}"></div>
           <div><label class="lbl">Max agents (0 = unlimited)</label><input class="inp" type="number" name="max_agents" value="{{ $g->plan->max_agents ?? 0 }}"></div>
         </div>
-        <div><div class="lbl">Features</div><div class="grid sm:grid-cols-3 gap-1">@foreach(\App\Models\Company::FEATURES as $k => $l)<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="features[{{ $k }}]" value="1" @checked(($g->plan->features ?? [])[$k] ?? false)> {{ $l }}</label>@endforeach</div></div>
-        <button class="btn btn-green btn-sm" onclick="return confirm('Approve {{ addslashes($g->company_name) }} and create the company?')">Approve & create company</button>
+        <div><div class="lbl">Features</div><div class="grid sm:grid-cols-3 gap-1">@foreach(\App\Models\Company::FEATURES as $k => $l)<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="features[{{ $k }}]" value="1" @checked((($g->type === 'renew' && $g->company) ? ($g->company->features ?? []) : ($g->plan->features ?? []))[$k] ?? false)> {{ $l }}</label>@endforeach</div></div>
+        <button class="btn btn-green btn-sm" onclick="return confirm('{{ $g->type === 'renew' ? 'Renew' : 'Approve' }} {{ addslashes($g->company_name) }}?')">{{ $g->type === 'renew' ? 'Approve renewal' : 'Approve & create company' }}</button>
       </form>
     </details>
     <form method="post" action="/super/registrations/{{ $g->id }}/reject" class="mt-2 flex gap-2">@csrf

@@ -161,8 +161,17 @@ class SuperController extends Controller
     {
         abort_unless($reg->status === 'pending', 422);
         $d = $r->validate(['plan_id' => 'required|exists:plans,id', 'amount' => 'nullable|numeric|min:0', 'max_agents' => 'nullable|integer|min:0']);
-        if (User::where('email', $reg->admin_email)->exists()) return back()->with('err', "Email {$reg->admin_email} is already used by another user");
         $plan = Plan::find($d['plan_id']);
+        if ($reg->type === 'renew') {
+            $c = Company::find($reg->company_id);
+            if (!$c) return back()->with('err', 'Company not found');
+            $method = trim(($reg->payment_method ?? '') . ($reg->sender_number ? ' · from ' . $reg->sender_number : ''), ' ·');
+            $s = $c->applyPlan($plan, (float) ($d['amount'] ?? $reg->amount), $method ?: null, 'Renewal request');
+            $c->update(['features' => $this->features($r), 'max_agents' => $d['max_agents'] ?? $plan->max_agents]);
+            $reg->update(['status' => 'approved']);
+            return back()->with('ok', "{$c->name} renewed till " . $s->ends_at->format('d M Y'));
+        }
+        if (User::where('email', $reg->admin_email)->exists()) return back()->with('err', "Email {$reg->admin_email} is already used by another user");
         $c = Company::create(['name' => $reg->company_name, 'phone' => $reg->phone, 'plan' => 'custom', 'features' => [],
             'settings' => ['mask_phone' => true, 'dialer_gap' => 5, 'dialer_allowed' => true, 'auto_send_courier' => false]]);
         $method = trim(($reg->payment_method ?? '') . ($reg->trx_id ? ' · TrxID ' . $reg->trx_id : '') . ($reg->sender_number ? ' · from ' . $reg->sender_number : ''), ' ·');

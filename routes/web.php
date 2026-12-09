@@ -8,6 +8,11 @@ Route::get('/login', [C\AuthController::class, 'show'])->name('login');
 Route::post('/login', [C\AuthController::class, 'login'])->middleware('throttle:30,1');
 Route::get('/register', [C\RegisterController::class, 'show']);
 Route::post('/register', [C\RegisterController::class, 'store'])->middleware('throttle:5,1');
+// company admin renew page: reachable even after expiry (only needs login)
+Route::middleware('auth')->group(function () {
+    Route::get('/subscription', [C\SubscriptionController::class, 'show']);
+    Route::post('/subscription/renew', [C\SubscriptionController::class, 'renew'])->middleware('throttle:5,1');
+});
 Route::post('/logout', [C\AuthController::class, 'logout'])->name('logout');
 Route::post('/webhook/steadfast/{company}/{token}', [C\WebhookController::class, 'steadfast']);
 

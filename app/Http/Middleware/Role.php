@@ -14,7 +14,11 @@ class Role
         if (!$u->active) { auth()->logout(); return redirect()->route('login')->withErrors(['email' => 'Account blocked']); }
         if (!$u->isSuper()) {
             $c = $u->company;
-            if (!$c || !$c->active || ($c->expires_at && $c->expires_at->copy()->endOfDay()->isPast())) {
+            $expired = $c && $c->active && $c->expires_at && $c->expires_at->copy()->endOfDay()->isPast();
+            if ($expired && $u->role === 'admin') {
+                return redirect('/subscription')->with('err', 'Your subscription has expired. Please renew to continue.');
+            }
+            if (!$c || !$c->active || $expired) {
                 auth()->logout();
                 return redirect()->route('login')->withErrors(['email' => 'Company inactive or subscription expired']);
             }
