@@ -248,6 +248,9 @@ class SuperController extends Controller
     {
         $d = $r->validate(['api_url' => 'nullable|max:1000', 'method' => 'required|in:GET,POST', 'success_text' => 'nullable|max:100',
             'rate' => 'required|numeric|min:0', 'number_format' => 'required|in:880,local']);
+        $url = trim($d['api_url'] ?? '');
+        if ($url !== '' && (!str_contains($url, '{to}') || !str_contains($url, '{msg}')))
+            return back()->withInput()->with('err', 'API URL must have {to} where the phone number goes and {msg} where the text goes (e.g. msisdn={to}&smstext={msg}).');
         PlatformSetting::put('sms', ['api_url' => trim($d['api_url'] ?? ''), 'method' => $d['method'], 'success_text' => trim($d['success_text'] ?? ''),
             'rate' => (float) $d['rate'], 'number_format' => $d['number_format']]);
         return back()->with('ok', 'SMS gateway saved');
