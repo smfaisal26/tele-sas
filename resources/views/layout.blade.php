@@ -32,7 +32,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
     <nav class="p-2 text-sm space-y-0.5">
       @php($links = [])
       @if($u->isSuper())
-        @php($links = ['/super' => '🏢 Companies', '/super/companies/create' => '+ New Company', '/super/plans' => '📦 Packages', '/super/registrations' => '📝 Sign-ups / Renew' . (($n = \App\Models\Registration::where('status', 'pending')->count()) ? " ($n)" : ''), '/super/payments' => '💳 Payments', '/super/payment-methods' => '🏦 Payment Methods', '/super/referrals' => '🤝 Referrals'])
+        @php($links = ['/super' => '🏢 Companies', '/super/companies/create' => '+ New Company', '/super/plans' => '📦 Packages', '/super/registrations' => '📝 Sign-ups / Renew' . (($n = \App\Models\Registration::where('status', 'pending')->count()) ? " ($n)" : ''), '/super/payments' => '💳 Payments', '/super/payment-methods' => '🏦 Payment Methods', '/super/referrals' => '🤝 Referrals', '/super/sms' => '✉️ SMS' . (($m = \App\Models\SmsRecharge::where('status', 'pending')->count()) ? " ($m)" : '')])
       @elseif($u->isAgent())
         @php($links = ['/dialer/dashboard' => '📊 Dashboard', '/dialer/lists' => '📋 Lead List', '/dialer' => '📞 Dialer', '/dialer/followups' => '⏰ Follow-ups', '/dialer/manual-order' => '➕ New Order', '/dialer/orders' => '📦 My Orders', '/wallet' => '💰 Wallet'])
       @else
@@ -47,7 +47,7 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
         @if($u->hasPerm('users')) @php($links['/users'] = '🧑‍💼 Users') @php($links['/wallets'] = '💰 Wallets') @endif
         @if($u->isTL()) @php($links['/users'] = '🧑‍💼 My Agents') @php($links['/wallet'] = '💰 My Wallet') @endif
         @if($u->hasPerm('settings')) @php($links['/settings'] = '⚙️ Settings') @endif
-        @if($u->role === 'admin') @php($links['/subscription'] = '🔄 Subscription / Renew') @endif
+        @if($u->role === 'admin') @php($links['/sms'] = '✉️ SMS') @php($links['/subscription'] = '🔄 Subscription / Renew') @endif
       @endif
       @foreach($links as $href => $label)
         <a href="{{ $href }}" class="block px-3 py-2 rounded-lg {{ request()->is(ltrim($href,'/')) ? 'bg-indigo-600 text-white' : 'hover:bg-slate-800' }}">{{ $label }}</a>

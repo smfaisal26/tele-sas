@@ -11,6 +11,10 @@ Route::post('/register', [C\RegisterController::class, 'store'])->middleware('th
 // company admin renew page: reachable even after expiry (only needs login)
 Route::middleware('auth')->group(function () {
     Route::get('/subscription', [C\SubscriptionController::class, 'show']);
+    Route::get('/sms', [C\SmsController::class, 'index'])->middleware('role:admin');
+    Route::post('/sms', [C\SmsController::class, 'save'])->middleware('role:admin');
+    Route::post('/sms/recharge', [C\SmsController::class, 'recharge'])->middleware(['role:admin', 'throttle:5,1']);
+    Route::post('/sms/test', [C\SmsController::class, 'test'])->middleware(['role:admin', 'throttle:5,1']);
     Route::post('/subscription/renew', [C\SubscriptionController::class, 'renew'])->middleware('throttle:5,1');
 });
 Route::post('/logout', [C\AuthController::class, 'logout'])->name('logout');
@@ -34,6 +38,10 @@ Route::middleware('role:super_admin')->prefix('super')->group(function () {
     Route::get('/registrations', [C\SuperController::class, 'registrations']);
     Route::get('/payment-methods', [C\SuperController::class, 'paymentMethods']);
     Route::get('/referrals', [C\SuperController::class, 'referrals']);
+    Route::get('/sms', [C\SuperController::class, 'sms']);
+    Route::post('/sms', [C\SuperController::class, 'saveSms']);
+    Route::post('/sms/recharges/{rc}', [C\SuperController::class, 'smsRecharge']);
+    Route::post('/sms/companies/{company}', [C\SuperController::class, 'smsCompany']);
     Route::post('/referrals/settings', [C\SuperController::class, 'saveReferralSettings']);
     Route::post('/referrals/pay', [C\SuperController::class, 'payReferral']);
     Route::post('/payment-methods', [C\SuperController::class, 'savePaymentMethods']);

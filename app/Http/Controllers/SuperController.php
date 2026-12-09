@@ -234,4 +234,48 @@ class SuperController extends Controller
         $n = $q->update(['status' => 'paid', 'paid_at' => now(), 'note' => $r->note]);
         return back()->with('ok', "$n commission(s) marked as paid");
     }
+
+    // ---- SMS gateway, rates and recharges ----
+    public function sms(Request $r)
+    {
+        return view('super.sms', ['cfg' => \App\Services\Sms::config(),
+            'recharges' => \App\Models\SmsRecharge::with('company')->orderByRaw("status = 'pending' desc")->latest()->paginate(30),
+            'companies' => Company::orderBy('name')->get(['id', 'name', 'sms_balance', 'settings']),
+            'sentMonth' => \App\Models\SmsLog::where('status', 'sent')->where('created_at', '>=', now()->startOfMonth())->sum('parts')]);
+    }
+
+    public function saveSms(Request $r)
+    {
+        $d = $r->validate(['api_url' => 'nullable|max:1000', 'method' => 'required|in:GET,POST', 'success_text' => 'nullable|max:100',
+            'rate' => 'required|numeric|min:0', 'number_format' => 'required|in:880,local']);
+        PlatformSetting::put('sms', ['api_url' => trim($d['api_url'] ?? ''), 'method' => $d['method'], 'success_text' => trim($d['success_text'] ?? ''),
+            'rate' => (float) $d['rate'], 'number_format' => $d['number_format']]);
+        return back()->with('ok', 'SMS gateway saved');
+    }
+
+    public function smsRecharge(Request $r, \App\Models\SmsRecharge $rc)
+    {
+        abort_unless($rc->status === 'pending', 422);
+        if ($r->action === 'approve') {
+            $amt = (float) $r->input('amount', $rc->amount);
+            abort_if($amt <= 0, 422);
+            \Illuminate\Support\Facades\DB::transaction(function () use ($rc, $amt) {
+                Company::where('id', $rc->company_id)->increment('sms_balance', $amt);
+                $rc->update(['status' => 'approved', 'amount' => $amt]);
+            });
+            return back()->with('ok', "৳$amt SMS balance added to " . ($rc->company->name ?? ''));
+        }
+        $rc->update(['status' => 'rejected', 'note' => $r->input('note')]);
+        return back()->with('ok', 'Recharge rejected');
+    }
+
+    public function smsCompany(Request $r, Company $company)
+    {
+        $d = $r->validate(['sms_rate' => 'nullable|numeric|min:0', 'adjust' => 'nullable|numeric']);
+        $s = $company->settings ?? [];
+        $s['sms_rate'] = $d['sms_rate'] ?? null;
+        $company->update(['settings' => $s]);
+        if (!empty($d['adjust'])) $company->increment('sms_balance', (float) $d['adjust']);
+        return back()->with('ok', "{$company->name}: SMS saved");
+    }
 }

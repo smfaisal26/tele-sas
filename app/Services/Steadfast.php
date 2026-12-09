@@ -49,6 +49,7 @@ class Steadfast
                 'tracking_code' => $c['tracking_code'] ?? null]);
             \App\Http\Controllers\OrderController::setStatus($order->load('items'), 'sent');
             $order->log('Sent to Steadfast: ' . ($c['tracking_code'] ?? ''));
+            \App\Services\Sms::forOrder($order->fresh(), 'courier');
             return [true, 'Sent'];
         }
         return [false, $r->json('message') ?? $r->body()];

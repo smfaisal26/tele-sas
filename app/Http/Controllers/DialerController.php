@@ -282,6 +282,7 @@ class DialerController extends Controller
             $o->log('Order created');
             return $o;
         });
+        \App\Services\Sms::forOrder($order, 'confirm');
         return $order;
     }
 
