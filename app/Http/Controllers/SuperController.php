@@ -181,6 +181,11 @@ class SuperController extends Controller
         return back()->with('ok', 'Registration rejected');
     }
 
+    public function paymentMethods()
+    {
+        return view('super.payment-methods', ['methods' => PlatformSetting::paymentMethods()]);
+    }
+
     public function savePaymentMethods(Request $r)
     {
         $rows = [];

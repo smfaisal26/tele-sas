@@ -49,18 +49,11 @@
   {{ $rows->links() }}
 </div>
 
-<form method="post" action="/super/registrations/methods" class="card p-4 space-y-3 h-fit">@csrf
-  <div class="font-semibold">💳 Payment methods (shown on sign-up page)</div>
-  <div class="text-xs text-slate-500">e.g. Name: bKash Personal · Details: Send Money to 01XXXXXXXXX</div>
-  @foreach(array_merge($methods, [['name' => '', 'info' => ''], ['name' => '', 'info' => '']]) as $i => $m)
-  <div class="border rounded-lg p-2 space-y-1">
-    <input class="inp !py-1" name="methods[{{ $i }}][name]" value="{{ $m['name'] }}" placeholder="Method name (bKash / Nagad / Bank)">
-    <textarea class="inp !py-1 text-sm" name="methods[{{ $i }}][info]" rows="2" placeholder="Number / account & instructions">{{ $m['info'] }}</textarea>
-  </div>
-  @endforeach
-  <div class="text-xs text-slate-500">Empty the name to remove a method.</div>
-  <button class="btn w-full justify-center">Save methods</button>
+<div class="card p-4 space-y-2 h-fit">
+  <div class="font-semibold">💳 Payment methods</div>
+  @forelse($methods as $m)<div class="text-sm"><b>{{ $m['name'] }}</b><div class="text-xs text-slate-500 whitespace-pre-line">{{ $m['info'] }}</div></div>@empty<div class="text-sm text-red-600">Not set yet — sign-up page can't take payment.</div>@endforelse
+  <a href="/super/payment-methods" class="btn btn-sm">Manage payment methods</a>
   <div class="text-xs">Sign-up link: <a class="text-indigo-600" href="/register" target="_blank">{{ url('/register') }}</a></div>
-</form>
+</div>
 </div>
 @endsection
