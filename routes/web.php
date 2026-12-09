@@ -55,16 +55,22 @@ Route::middleware('role:agent')->prefix('dialer')->group(function () {
 
 // Team leader + managers + admin
 Route::middleware('role:admin,manager,team_leader')->group(function () {
-    Route::get('/team/live', [C\TeamController::class, 'live']);
-    Route::get('/team/calls', [C\TeamController::class, 'calls']);
-    Route::get('/team/calls/{call}/recording', [C\TeamController::class, 'recording']);
-    Route::post('/team/calls/{call}/feedback', [C\TeamController::class, 'feedback']);
-    Route::get('/team/report', fn () => redirect('/reports?tab=agents'));
-    Route::get('/reports', [C\ReportController::class, 'index']);
-    Route::get('/leads', [C\LeadController::class, 'index']);
-    Route::get('/leads/{lead}', [C\LeadController::class, 'show'])->whereNumber('lead');
-    Route::post('/leads/assign', [C\LeadController::class, 'assign']);
-    Route::post('/leads/unassign', [C\LeadController::class, 'unassign']);
+    Route::middleware('tlperm:monitor')->group(function () {
+        Route::get('/team/live', [C\TeamController::class, 'live']);
+        Route::get('/team/calls', [C\TeamController::class, 'calls']);
+        Route::get('/team/calls/{call}/recording', [C\TeamController::class, 'recording']);
+        Route::post('/team/calls/{call}/feedback', [C\TeamController::class, 'feedback']);
+    });
+    Route::middleware('tlperm:reports')->group(function () {
+        Route::get('/team/report', fn () => redirect('/reports?tab=agents'));
+        Route::get('/reports', [C\ReportController::class, 'index']);
+    });
+    Route::middleware('tlperm:assign,leads')->group(function () {
+        Route::get('/leads', [C\LeadController::class, 'index']);
+        Route::get('/leads/{lead}', [C\LeadController::class, 'show'])->whereNumber('lead');
+        Route::post('/leads/assign', [C\LeadController::class, 'assign']);
+        Route::post('/leads/unassign', [C\LeadController::class, 'unassign']);
+    });
     // users: admin / manager(users perm) / team leader (own agents) - checked in controller
     Route::resource('users', C\UserController::class)->except('show', 'destroy');
     Route::post('/users/{user}/toggle', [C\UserController::class, 'toggle']);

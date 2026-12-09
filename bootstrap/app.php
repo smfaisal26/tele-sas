@@ -11,7 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->alias(['role' => \App\Http\Middleware\Role::class, 'perm' => \App\Http\Middleware\Perm::class]);
+        $middleware->alias(['role' => \App\Http\Middleware\Role::class, 'perm' => \App\Http\Middleware\Perm::class, 'tlperm' => \App\Http\Middleware\TeamPerm::class]);
         $middleware->validateCsrfTokens(except: ['webhook/*']);
         $middleware->redirectGuestsTo('/login');
     })

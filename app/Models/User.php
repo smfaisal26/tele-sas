@@ -32,6 +32,7 @@ class User extends Authenticatable
         'products' => 'Products', 'leads' => 'Leads upload & assign', 'orders' => 'Orders edit',
         'courier' => 'Send to courier', 'users' => 'User management', 'reports' => 'Reports',
         'export' => 'Export', 'settings' => 'Company settings', 'delete' => 'Delete records',
+        'assign' => 'Leads view & assign', 'monitor' => 'Live monitor & call logs',
     ];
 
     public function company() { return $this->belongsTo(Company::class); }
@@ -49,6 +50,14 @@ class User extends Authenticatable
         if ($this->role === 'admin') return true; // company owner admin: full
         // manager and team leader: only the ticked permissions
         if (in_array($this->role, ['manager', 'team_leader'])) return in_array($ability, $this->permissions ?? []);
+        return false;
+    }
+
+    /** team pages: team leader only with the ticked permission (any of $perms); admin & manager always */
+    public function teamCan(string ...$perms): bool
+    {
+        if (!$this->isTL()) return true;
+        foreach ($perms as $p) if ($this->hasPerm($p)) return true;
         return false;
     }
 

@@ -17,7 +17,7 @@ class ReportController extends Controller
     {
         $u = auth()->user();
         $cid = $u->company_id;
-        abort_unless($u->isTL() || $u->hasPerm('reports'), 403);
+        abort_unless($u->hasPerm('reports'), 403);
         $from = $r->from ? Carbon::parse($r->from)->startOfDay() : now()->startOfMonth();
         $to = $r->to ? Carbon::parse($r->to)->endOfDay() : now()->endOfDay();
         if ($r->range === 'max') { // everything since the company started
