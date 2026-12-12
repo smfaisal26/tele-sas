@@ -34,6 +34,12 @@
 <div class="grid lg:grid-cols-3 gap-4">
   <div class="lg:col-span-2 space-y-4">
     <div class="card p-5">
+      <div class="mb-3 -mt-1 p-2 rounded-lg bg-amber-50 border border-amber-200 flex flex-wrap items-center gap-2">
+        <span class="text-sm text-amber-900">📦 Calling for product:</span>
+        <span class="text-lg font-bold text-amber-900">{{ $p->name ?? 'No product set for this list' }}</span>
+        @if($p)<span class="text-sm font-semibold text-indigo-700">৳{{ $p->salePrice() }}</span>@endif
+        <span class="text-xs text-slate-500 ml-auto">List: {{ $lead->group->name ?? '—' }}</span>
+      </div>
       <div class="flex justify-between items-start gap-3">
         <div>
           <div class="text-2xl font-bold">{{ $lead->name ?: 'Customer' }}</div>
