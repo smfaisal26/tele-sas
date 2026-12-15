@@ -7,6 +7,12 @@
   <div class="flex-1 min-w-[220px]"><label class="lbl">Message</label>
     <select id="waTpl" class="inp">@foreach($templates as $i => $t)<option value="{{ $i }}">{{ isset($media[$i]) ? ($media[$i]->type === 'video' ? '🎬 ' : '🖼 ') : '' }}{{ \Illuminate\Support\Str::limit($t ?: '(media only)', 90) }}</option>@endforeach</select></div>
   <a href="/smm/history" class="btn btn-gray">🕘 Click history</a>
+  <div class="w-full flex flex-wrap items-center gap-2 border-t pt-2">
+    <button type="button" id="autoBtn" class="btn btn-gray">⚡ Auto: OFF</button>
+    <label class="text-sm">every <input id="autoGap" type="number" min="5" max="600" class="inp !w-20 !py-1 inline-block" value="20"> sec</label>
+    <span id="autoInfo" class="text-sm text-slate-600"></span>
+    <span class="text-xs text-slate-500 w-full">When ON, the next not-messaged number's chat opens by itself with the message. You only press Send in WhatsApp. On mobile: press Back to return here and the next one starts.</span>
+  </div>
 </div>
 
 @if($staff)
@@ -80,7 +86,7 @@
       <td>{{ $l->group->product->name ?? '—' }}</td><td class="text-xs">{{ $l->group->name ?? '' }}</td>
       @if($staff)<td>{{ $l->smmAgent->name ?? '—' }}</td>@endif
       <td class="text-xs" id="wc{{ $l->id }}">@if($l->wa_clicks)<span class="badge bg-green-100 text-green-700">✓ {{ $l->wa_clicks }}×</span> {{ $l->wa_last_at?->timezone('Asia/Dhaka')->format('d M, h:i A') }}@else — @endif</td>
-      <td class="whitespace-nowrap"><a href="/smm/go/{{ $l->id }}" data-id="{{ $l->id }}" target="_blank" rel="noopener" class="wa btn btn-sm" style="background:#25D366">💬 WhatsApp</a>
+      <td class="whitespace-nowrap"> <a href="/smm/go/{{ $l->id }}" data-id="{{ $l->id }}" data-sent="{{ $l->wa_clicks ? 1 : 0 }}" target="_blank" rel="noopener" class="wa btn btn-sm" style="background:#25D366">💬 WhatsApp</a>
         <button type="button" data-id="{{ $l->id }}" data-phone="{{ !$staff && ($mask ?? false) ? '' : $l->phone }}" class="shareBtn btn btn-sm btn-gray hidden" title="Send the real photo/video from this phone">📎 Send file</button></td></tr>
     @empty
     <tr><td colspan="8" class="text-center text-slate-500 p-6">No numbers{{ $staff ? '' : ' given to you for SMM yet' }}.</td></tr>
@@ -107,10 +113,39 @@ document.querySelectorAll('.shareBtn').forEach(b=>b.addEventListener('click',asy
     b.textContent='✓ Sent';
   }catch(e){ b.textContent='📎 Send file'; }
 }));
+function goUrl(id){ return '/smm/go/'+id+'?d='+dev.value+'&t='+tpl.value; }
+function markSent(id){ const a=document.querySelector('a.wa[data-id="'+id+'"]'); if(a) a.dataset.sent='1';
+  const c=document.getElementById('wc'+id); if(c) c.innerHTML='<span class="badge bg-green-100 text-green-700">✓ just now</span>'; }
 document.querySelectorAll('a.wa').forEach(a=>a.addEventListener('click',()=>{
-  a.href='/smm/go/'+a.dataset.id+'?d='+dev.value+'&t='+tpl.value;
+  a.href=goUrl(a.dataset.id);
   if(dev.value==='app') a.target='_self';
-  const c=document.getElementById('wc'+a.dataset.id); if(c) c.innerHTML='<span class="badge bg-green-100 text-green-700">✓ just now</span>';
+  markSent(a.dataset.id);
 }));
+
+// ---- semi-auto: open the next not-messaged chat every N seconds (agent presses Send) ----
+const autoBtn=document.getElementById('autoBtn'), gapI=document.getElementById('autoGap'), info=document.getElementById('autoInfo');
+gapI.value=localStorage.getItem('waGap')||'20'; gapI.onchange=()=>localStorage.setItem('waGap',Math.max(5,+gapI.value||20));
+let auto=localStorage.getItem('waAuto')==='1', left=0, timer=null, win=null;
+const mobile=()=>dev.value==='mobile' && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+function nextLink(){ return [...document.querySelectorAll('a.wa')].find(a=>a.dataset.sent!=='1'); }
+function paint(){ autoBtn.textContent='⚡ Auto: '+(auto?'ON':'OFF'); autoBtn.className='btn '+(auto?'btn-green':'btn-gray'); }
+function stop(msg){ auto=false; localStorage.setItem('waAuto','0'); clearInterval(timer); timer=null; paint(); info.textContent=msg||''; }
+function openNext(){
+  const a=nextLink(); if(!a){ stop('✅ All numbers on this page are done.'+(document.querySelector('a[rel=next]')?' Open the next page and turn Auto ON again.':'')); return; }
+  const url=goUrl(a.dataset.id); markSent(a.dataset.id);
+  if(mobile() || dev.value==='app'){ location.href=url; return; }      // phone: WhatsApp app opens; Back returns here
+  if(!win || win.closed) win=window.open(url,'waWin'); else win.location.href=url; // desktop: same side tab every time
+  if(!win) stop('⚠️ Browser blocked the pop-up. Allow pop-ups for this site and turn Auto ON again.');
+}
+function tick(){ if(document.hidden) return; left--; const a=nextLink();
+  info.textContent=a?('Next chat in '+left+'s → '+(a.closest('tr').children[{{ $staff ? 1 : 0 }}].textContent.trim()||'customer')):'';
+  if(left<=0){ left=Math.max(5,+gapI.value||20); openNext(); } }
+function start(firstNow){ clearInterval(timer); left=firstNow?1:Math.max(5,+gapI.value||20); timer=setInterval(tick,1000); paint(); }
+autoBtn.onclick=()=>{ if(auto){ stop('Auto stopped.'); return; }
+  auto=true; localStorage.setItem('waAuto','1');
+  if(!mobile() && dev.value!=='app'){ win=window.open('about:blank','waWin'); } // opened by your click, so the browser allows it
+  start(true); };
+if(auto){ if(!new URLSearchParams(location.search).get('done')){ const u=new URL(location.href); u.searchParams.set('done','no'); location.replace(u); } else start(false); }
+paint();
 </script>
 @endsection
