@@ -49,7 +49,7 @@ class SmmController extends Controller
         $summary = Lead::where('company_id', $this->cid())->whereIn('smm_agent_id', $agents->pluck('id'))
             ->selectRaw('smm_agent_id, count(*) c, sum(case when wa_clicks > 0 then 1 else 0 end) done')->groupBy('smm_agent_id')->get()->keyBy(fn ($x) => (int) $x->smm_agent_id);
         return view('smm.index', ['leads' => $leads, 'groups' => $groups, 'agents' => $agents, 'summary' => $summary,
-            'templates' => $this->templates(), 'media' => $this->media(), 'staff' => true]);
+            'templates' => $this->templates(), 'media' => $this->media(), 'links' => auth()->user()->company->setting('smm_media_link', []), 'staff' => true]);
     }
 
     /** agent page: only numbers given to me for SMM */
@@ -106,7 +106,7 @@ class SmmController extends Controller
         $s = $c->settings ?? [];
         $oldMedia = $s['smm_media'] ?? [];
         $texts = (array) $r->input('templates', []);
-        $tpl = []; $med = [];
+        $tpl = []; $med = []; $lnk = [];
         foreach ($texts as $i => $text) {
             $text = trim((string) $text);
             $code = $r->boolean("remove_media.$i") ? null : ($oldMedia[$i] ?? null);
@@ -121,10 +121,11 @@ class SmmController extends Controller
                 SmmMedia::create(['company_id' => $c->id, 'code' => $code, 'path' => "$dir/$name", 'type' => $type]);
             }
             if ($text === '' && !$code) continue;
-            $tpl[] = $text; $med[] = $code;
+            $tpl[] = $text; $med[] = $code; $lnk[] = $r->boolean("media_link.$i");
         }
         $s['smm_templates'] = array_slice($tpl, 0, 10);
         $s['smm_media'] = array_slice($med, 0, 10);
+        $s['smm_media_link'] = array_slice($lnk, 0, 10);
         $c->update(['settings' => $s]);
         return back()->with('ok', 'Messages saved');
     }
@@ -148,7 +149,8 @@ class SmmController extends Controller
         $tpl = $tpls[(int) $r->t] ?? $tpls[0];
         $msg = strtr($tpl, ['{name}' => $lead->name ?: '', '{product}' => $lead->group->product->name ?? '', '{company}' => $u->company->name, '{phone}' => $lead->phone]);
         $m = $this->media()[(int) $r->t] ?? null;
-        if ($m && $r->d !== 'share') $msg = trim($msg . "\n\n" . ($m->type === 'video' ? '▶ ' : '') . $m->url());
+        $withLink = (bool) (auth()->user()->company->setting('smm_media_link', [])[(int) $r->t] ?? false);
+        if ($m && $withLink && $r->d !== 'share') $msg = trim($msg . "\n\n" . ($m->type === 'video' ? '▶ ' : '') . $m->url());
         $num = '88' . $lead->phone;
         $device = in_array($r->d, ['app', 'web', 'share']) ? $r->d : 'mobile';
         SmmClick::create(['company_id' => $lead->company_id, 'lead_id' => $lead->id, 'user_id' => $u->id, 'phone' => $lead->phone, 'device' => $device, 'message' => $msg]);

@@ -43,7 +43,9 @@
               <a href="{{ $media[$i]->url() }}" target="_blank" class="text-indigo-600">view</a> · {{ $media[$i]->views }} views
               <label class="flex items-center gap-1 text-red-600"><input type="checkbox" name="remove_media[{{ $i }}]" value="1"> remove</label>
             </div>
+            <label class="text-xs flex items-center gap-2"><input type="checkbox" name="media_link[{{ $i }}]" value="1" @checked($links[$i] ?? false)> Add the image/video link under the text (💬 WhatsApp button). Off = text only; use 📎 Send file to send the real file.</label>
           @endif
+          @unless(isset($media[$i]))<input type="hidden" name="media_link[{{ $i }}]" value="0">@endunless
           <label class="text-xs flex items-center gap-2">📎 {{ isset($media[$i]) ? 'Replace' : 'Add' }} image / video <input type="file" name="media[{{ $i }}]" accept="image/*,video/*" class="text-xs"></label>
         </div>
         @endforeach
