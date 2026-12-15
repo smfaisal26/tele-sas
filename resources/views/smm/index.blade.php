@@ -65,7 +65,7 @@
 <form method="get" class="card p-3 mb-3 flex flex-wrap gap-2 items-end">
   <select class="inp !w-auto" name="group"><option value="">All lists</option>@foreach($groups as $g)<option value="{{ $g->id }}" @selected(request('group') == $g->id)>{{ $g->name }}{{ $g->product ? ' — ' . $g->product->name : '' }}</option>@endforeach</select>
   @if($staff)<select class="inp !w-auto" name="agent"><option value="">Any SMM agent</option><option value="none" @selected(request('agent') === 'none')>Not given</option>@foreach($agents as $a)<option value="{{ $a->id }}" @selected(request('agent') == $a->id)>{{ $a->name }}</option>@endforeach</select>@endif
-  <select class="inp !w-auto" name="done"><option value="">All</option><option value="no" @selected(request('done') === 'no')>Not messaged</option><option value="yes" @selected(request('done') === 'yes')>Messaged</option></select>
+  <select class="inp !w-auto" name="done"><option value="no" @selected(request('done', 'no') === 'no')>Not messaged</option><option value="yes" @selected(request('done') === 'yes')>Messaged</option><option value="all" @selected(request('done') === 'all')>All</option></select>
   <input class="inp !w-44" name="phone" value="{{ request('phone') }}" placeholder="Name / phone">
   <button class="btn btn-gray">Filter</button>
 </form>
@@ -114,8 +114,9 @@ document.querySelectorAll('.shareBtn').forEach(b=>b.addEventListener('click',asy
   }catch(e){ b.textContent='📎 Send file'; }
 }));
 function goUrl(id){ return '/smm/go/'+id+'?d='+dev.value+'&t='+tpl.value; }
-function markSent(id){ const a=document.querySelector('a.wa[data-id="'+id+'"]'); if(a) a.dataset.sent='1';
-  const c=document.getElementById('wc'+id); if(c) c.innerHTML='<span class="badge bg-green-100 text-green-700">✓ just now</span>'; }
+function markSent(id){ const a=document.querySelector('a.wa[data-id="'+id+'"]'); if(!a) return; a.dataset.sent='1';
+  const c=document.getElementById('wc'+id); if(c) c.innerHTML='<span class="badge bg-green-100 text-green-700">✓ just now</span>';
+  if('{{ request('done', 'no') }}'==='no'){ const tr=a.closest('tr'); tr.style.opacity='.4'; setTimeout(()=>tr.remove(),1500); } } // messaged number leaves the list
 document.querySelectorAll('a.wa').forEach(a=>a.addEventListener('click',()=>{
   a.href=goUrl(a.dataset.id);
   if(dev.value==='app') a.target='_self';
@@ -145,7 +146,7 @@ autoBtn.onclick=()=>{ if(auto){ stop('Auto stopped.'); return; }
   auto=true; localStorage.setItem('waAuto','1');
   if(!mobile() && dev.value!=='app'){ win=window.open('about:blank','waWin'); } // opened by your click, so the browser allows it
   start(true); };
-if(auto){ if(!new URLSearchParams(location.search).get('done')){ const u=new URL(location.href); u.searchParams.set('done','no'); location.replace(u); } else start(false); }
+if(auto){ start(false); }
 paint();
 </script>
 @endsection

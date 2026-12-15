@@ -67,8 +67,10 @@ class SmmController extends Controller
     {
         if ($r->group) $q->where('lead_group_id', $r->group);
         if ($r->agent) $q->where('smm_agent_id', $r->agent === 'none' ? null : $r->agent);
-        if ($r->done === 'yes') $q->where('wa_clicks', '>', 0);
-        if ($r->done === 'no') $q->where('wa_clicks', 0);
+        // messaged numbers leave the list by default ("Messaged" / "All" filter still shows them)
+        $done = $r->input('done', 'no');
+        if ($done === 'yes') $q->where('wa_clicks', '>', 0);
+        if ($done === 'no') $q->where('wa_clicks', 0);
         if ($r->phone) $q->where(fn ($w) => $w->where('phone', 'like', '%' . $r->phone . '%')->orWhere('name', 'like', '%' . $r->phone . '%'));
         return $q;
     }
