@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', fn () => redirect('/dashboard'));
 Route::get('/login', [C\AuthController::class, 'show'])->name('login');
 Route::post('/login', [C\AuthController::class, 'login'])->middleware('throttle:30,1');
+Route::get('/m/{code}', [C\SmmController::class, 'showMedia'])->where('code', '[A-Za-z0-9]{6,16}');
 Route::get('/register', [C\RegisterController::class, 'show']);
 Route::post('/register', [C\RegisterController::class, 'store'])->middleware('throttle:5,1');
 // company admin renew page: reachable even after expiry (only needs login)

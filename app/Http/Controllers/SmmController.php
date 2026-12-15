@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lead;
 use App\Models\LeadGroup;
 use App\Models\SmmClick;
+use App\Models\SmmMedia;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -26,6 +27,16 @@ class SmmController extends Controller
         return $t ?: ['আসসালামু আলাইকুম {name}, {product} সম্পর্কে জানতে চাইলে এখানে মেসেজ দিন। - {company}'];
     }
 
+    /** media (image/video) attached to each message, by message number */
+    protected function media(): array
+    {
+        $codes = auth()->user()->company->setting('smm_media', []);
+        $rows = SmmMedia::where('company_id', auth()->user()->company_id)->whereIn('code', array_filter($codes))->get()->keyBy('code');
+        $out = [];
+        foreach ($codes as $i => $code) if ($code && isset($rows[$code])) $out[(int) $i] = $rows[$code];
+        return $out;
+    }
+
     /** staff page: numbers + assign + templates */
     public function index(Request $r)
     {
@@ -38,7 +49,7 @@ class SmmController extends Controller
         $summary = Lead::where('company_id', $this->cid())->whereIn('smm_agent_id', $agents->pluck('id'))
             ->selectRaw('smm_agent_id, count(*) c, sum(case when wa_clicks > 0 then 1 else 0 end) done')->groupBy('smm_agent_id')->get()->keyBy(fn ($x) => (int) $x->smm_agent_id);
         return view('smm.index', ['leads' => $leads, 'groups' => $groups, 'agents' => $agents, 'summary' => $summary,
-            'templates' => $this->templates(), 'staff' => true]);
+            'templates' => $this->templates(), 'media' => $this->media(), 'staff' => true]);
     }
 
     /** agent page: only numbers given to me for SMM */
@@ -48,7 +59,7 @@ class SmmController extends Controller
         $leads = $this->filtered($r, Lead::where('smm_agent_id', $me->id))->with('group.product')->orderBy('wa_clicks')->orderBy('id')->paginate(50)->withQueryString();
         $groups = LeadGroup::whereIn('id', Lead::where('smm_agent_id', $me->id)->select('lead_group_id'))->with('product')->get();
         return view('smm.index', ['leads' => $leads, 'groups' => $groups, 'agents' => collect(), 'summary' => collect(),
-            'templates' => $this->templates(), 'staff' => false]);
+            'templates' => $this->templates(), 'media' => $this->media(), 'staff' => false]);
     }
 
     protected function filtered(Request $r, $q)
@@ -90,12 +101,40 @@ class SmmController extends Controller
 
     public function templatesSave(Request $r)
     {
+        $r->validate(['media.*' => 'nullable|file|max:16384|mimes:jpg,jpeg,png,webp,gif,mp4,3gp,mov,webm']);
         $c = auth()->user()->company;
-        $t = array_values(array_filter(array_map('trim', (array) $r->input('templates', [])), fn ($x) => $x !== ''));
         $s = $c->settings ?? [];
-        $s['smm_templates'] = array_slice($t, 0, 10);
+        $oldMedia = $s['smm_media'] ?? [];
+        $texts = (array) $r->input('templates', []);
+        $tpl = []; $med = [];
+        foreach ($texts as $i => $text) {
+            $text = trim((string) $text);
+            $code = $r->boolean("remove_media.$i") ? null : ($oldMedia[$i] ?? null);
+            if ($r->hasFile("media.$i")) {
+                $f = $r->file("media.$i");
+                $ext = strtolower($f->getClientOriginalExtension() ?: $f->extension());
+                $type = in_array($ext, ['mp4', '3gp', 'mov', 'webm']) ? 'video' : 'image';
+                $dir = 'uploads/smm/' . $c->id;
+                $name = uniqid() . '.' . $ext;
+                $f->move(public_path($dir), $name);
+                do { $code = \Illuminate\Support\Str::random(10); } while (SmmMedia::where('code', $code)->exists());
+                SmmMedia::create(['company_id' => $c->id, 'code' => $code, 'path' => "$dir/$name", 'type' => $type]);
+            }
+            if ($text === '' && !$code) continue;
+            $tpl[] = $text; $med[] = $code;
+        }
+        $s['smm_templates'] = array_slice($tpl, 0, 10);
+        $s['smm_media'] = array_slice($med, 0, 10);
         $c->update(['settings' => $s]);
         return back()->with('ok', 'Messages saved');
+    }
+
+    /** public page for a message's image/video: WhatsApp shows it as a preview card */
+    public function showMedia(string $code)
+    {
+        $m = SmmMedia::where('code', $code)->with('company')->firstOrFail();
+        $m->increment('views');
+        return view('smm.media', ['m' => $m]);
     }
 
     /** one click: log it, then open WhatsApp (phone app / desktop app / web) with the message */
@@ -108,10 +147,13 @@ class SmmController extends Controller
         $tpls = $this->templates();
         $tpl = $tpls[(int) $r->t] ?? $tpls[0];
         $msg = strtr($tpl, ['{name}' => $lead->name ?: '', '{product}' => $lead->group->product->name ?? '', '{company}' => $u->company->name, '{phone}' => $lead->phone]);
+        $m = $this->media()[(int) $r->t] ?? null;
+        if ($m && $r->d !== 'share') $msg = trim($msg . "\n\n" . ($m->type === 'video' ? '▶ ' : '') . $m->url());
         $num = '88' . $lead->phone;
-        $device = in_array($r->d, ['app', 'web']) ? $r->d : 'mobile';
+        $device = in_array($r->d, ['app', 'web', 'share']) ? $r->d : 'mobile';
         SmmClick::create(['company_id' => $lead->company_id, 'lead_id' => $lead->id, 'user_id' => $u->id, 'phone' => $lead->phone, 'device' => $device, 'message' => $msg]);
         $lead->forceFill(['wa_clicks' => $lead->wa_clicks + 1, 'wa_last_at' => now()])->save();
+        if ($device === 'share') return response()->json(['text' => $msg, 'phone' => $lead->phone]); // phone shares the real file itself
         $url = match ($device) {
             'app' => 'whatsapp://send?phone=' . $num . '&text=' . rawurlencode($msg),
             'web' => 'https://web.whatsapp.com/send?phone=' . $num . '&text=' . rawurlencode($msg),

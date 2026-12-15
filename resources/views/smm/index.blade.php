@@ -5,7 +5,7 @@
   <div><label class="lbl">Open WhatsApp on</label>
     <select id="waDev" class="inp !w-auto"><option value="mobile">📱 Mobile (WhatsApp app)</option><option value="app">💻 Desktop app</option><option value="web">🌐 WhatsApp Web</option></select></div>
   <div class="flex-1 min-w-[220px]"><label class="lbl">Message</label>
-    <select id="waTpl" class="inp">@foreach($templates as $i => $t)<option value="{{ $i }}">{{ \Illuminate\Support\Str::limit($t, 90) }}</option>@endforeach</select></div>
+    <select id="waTpl" class="inp">@foreach($templates as $i => $t)<option value="{{ $i }}">{{ isset($media[$i]) ? ($media[$i]->type === 'video' ? '🎬 ' : '🖼 ') : '' }}{{ \Illuminate\Support\Str::limit($t ?: '(media only)', 90) }}</option>@endforeach</select></div>
   <a href="/smm/history" class="btn btn-gray">🕘 Click history</a>
 </div>
 
@@ -33,9 +33,21 @@
       <div class="text-xs text-slate-500">This does not change the call (dialer) assignment.</div>
     </form>
     <details class="card p-3"><summary class="font-semibold cursor-pointer">✏️ WhatsApp messages ({{ count($templates) }})</summary>
-      <form method="post" action="/smm/templates" class="space-y-2 mt-2">@csrf
-        @foreach(array_merge($templates, ['']) as $t)<textarea class="inp text-sm" name="templates[]" rows="2" placeholder="New message…">{{ $t }}</textarea>@endforeach
-        <div class="text-xs text-slate-500">Use {name}, {product}, {company}, {phone}. Empty a box to remove it.</div>
+      <form method="post" action="/smm/templates" enctype="multipart/form-data" class="space-y-3 mt-2">@csrf
+        @foreach(array_merge($templates, ['']) as $i => $t)
+        <div class="border rounded-lg p-2 space-y-1">
+          <textarea class="inp text-sm" name="templates[{{ $i }}]" rows="2" placeholder="New message…">{{ $t }}</textarea>
+          @if(isset($media[$i]))
+            <div class="flex items-center gap-2 text-xs">
+              @if($media[$i]->type === 'image')<img src="/{{ $media[$i]->path }}" class="h-12 rounded">@else<span class="badge">🎬 Video</span>@endif
+              <a href="{{ $media[$i]->url() }}" target="_blank" class="text-indigo-600">view</a> · {{ $media[$i]->views }} views
+              <label class="flex items-center gap-1 text-red-600"><input type="checkbox" name="remove_media[{{ $i }}]" value="1"> remove</label>
+            </div>
+          @endif
+          <label class="text-xs flex items-center gap-2">📎 {{ isset($media[$i]) ? 'Replace' : 'Add' }} image / video <input type="file" name="media[{{ $i }}]" accept="image/*,video/*" class="text-xs"></label>
+        </div>
+        @endforeach
+        <div class="text-xs text-slate-500">Use {name}, {product}, {company}, {phone}. Image/video max 16 MB. Empty a message (and no file) to remove it.</div>
         <button class="btn btn-sm">Save messages</button>
       </form></details>
   </div>
@@ -66,7 +78,8 @@
       <td>{{ $l->group->product->name ?? '—' }}</td><td class="text-xs">{{ $l->group->name ?? '' }}</td>
       @if($staff)<td>{{ $l->smmAgent->name ?? '—' }}</td>@endif
       <td class="text-xs" id="wc{{ $l->id }}">@if($l->wa_clicks)<span class="badge bg-green-100 text-green-700">✓ {{ $l->wa_clicks }}×</span> {{ $l->wa_last_at?->timezone('Asia/Dhaka')->format('d M, h:i A') }}@else — @endif</td>
-      <td><a href="/smm/go/{{ $l->id }}" data-id="{{ $l->id }}" target="_blank" rel="noopener" class="wa btn btn-sm" style="background:#25D366">💬 WhatsApp</a></td></tr>
+      <td class="whitespace-nowrap"><a href="/smm/go/{{ $l->id }}" data-id="{{ $l->id }}" target="_blank" rel="noopener" class="wa btn btn-sm" style="background:#25D366">💬 WhatsApp</a>
+        <button type="button" data-id="{{ $l->id }}" data-phone="{{ $l->phone }}" class="shareBtn btn btn-sm btn-gray hidden" title="Send the real photo/video from this phone">📎 Send file</button></td></tr>
     @empty
     <tr><td colspan="8" class="text-center text-slate-500 p-6">No numbers{{ $staff ? '' : ' given to you for SMM yet' }}.</td></tr>
     @endforelse
@@ -74,10 +87,24 @@
 </form>
 <div class="mt-3">{{ $leads->links() }}</div>
 <script>
+const MEDIA=@json(collect($media)->map(fn ($m) => ['url' => '/' . $m->path, 'type' => $m->type]));
+const canFiles=!!(navigator.canShare && navigator.share);
+function shareVis(){ const has=!!MEDIA[tpl.value]; document.querySelectorAll('.shareBtn').forEach(b=>b.classList.toggle('hidden',!(has&&canFiles))); }
 const dev=document.getElementById('waDev'), tpl=document.getElementById('waTpl');
 dev.value=localStorage.getItem('waDev') || (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)?'mobile':'web');
 tpl.value=localStorage.getItem('waTpl') || '0'; if(!tpl.value) tpl.value='0';
-dev.onchange=()=>localStorage.setItem('waDev',dev.value); tpl.onchange=()=>localStorage.setItem('waTpl',tpl.value);
+dev.onchange=()=>localStorage.setItem('waDev',dev.value); tpl.onchange=()=>{localStorage.setItem('waTpl',tpl.value); shareVis();}; shareVis();
+document.querySelectorAll('.shareBtn').forEach(b=>b.addEventListener('click',async()=>{
+  const m=MEDIA[tpl.value]; if(!m) return; b.textContent='⏳…';
+  try{
+    const j=await fetch('/smm/go/'+b.dataset.id+'?d=share&t='+tpl.value).then(r=>r.json());
+    const blob=await fetch(m.url).then(r=>r.blob());
+    const file=new File([blob], m.url.split('/').pop(), {type: blob.type});
+    if(navigator.clipboard) try{ await navigator.clipboard.writeText(b.dataset.phone); }catch(e){}
+    await navigator.share({files:[file], text:j.text});
+    b.textContent='✓ Sent';
+  }catch(e){ b.textContent='📎 Send file'; }
+}));
 document.querySelectorAll('a.wa').forEach(a=>a.addEventListener('click',()=>{
   a.href='/smm/go/'+a.dataset.id+'?d='+dev.value+'&t='+tpl.value;
   if(dev.value==='app') a.target='_self';
