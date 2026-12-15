@@ -13,7 +13,7 @@
 <div class="card overflow-x-auto"><table class="tbl">
   <tr><th>Time</th><th>By</th><th>Customer</th><th>Phone</th><th>List</th><th>Opened on</th><th>Message</th></tr>
   @forelse($rows as $r)
-  <tr><td class="text-xs whitespace-nowrap">{{ $r->created_at->timezone('Asia/Dhaka')->format('d M y, h:i A') }}</td><td>{{ $r->user->name ?? '' }}</td><td>{{ $r->lead->name ?? '—' }}</td><td>{{ $r->phone }}</td><td class="text-xs">{{ $r->lead->group->name ?? '' }}</td>
+  <tr><td class="text-xs whitespace-nowrap">{{ $r->created_at->timezone('Asia/Dhaka')->format('d M y, h:i A') }}</td><td>{{ $r->user->name ?? '' }}</td><td>{{ $r->lead->name ?? '—' }}</td><td>{{ auth()->user()->isAgent() && auth()->user()->company->setting('mask_phone', true) ? \App\Models\Lead::mask($r->phone) : $r->phone }}</td><td class="text-xs">{{ $r->lead->group->name ?? '' }}</td>
     <td class="text-xs">{{ ['mobile' => '📱 Mobile', 'app' => '💻 Desktop app', 'web' => '🌐 Web'][$r->device] ?? $r->device }}</td><td class="text-xs max-w-sm">{{ $r->message }}</td></tr>
   @empty<tr><td colspan="7" class="text-center text-slate-500 p-6">No clicks yet.</td></tr>@endforelse
 </table></div>

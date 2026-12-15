@@ -59,7 +59,8 @@ class SmmController extends Controller
         $leads = $this->filtered($r, Lead::where('smm_agent_id', $me->id))->with('group.product')->orderBy('wa_clicks')->orderBy('id')->paginate(50)->withQueryString();
         $groups = LeadGroup::whereIn('id', Lead::where('smm_agent_id', $me->id)->select('lead_group_id'))->with('product')->get();
         return view('smm.index', ['leads' => $leads, 'groups' => $groups, 'agents' => collect(), 'summary' => collect(),
-            'templates' => $this->templates(), 'media' => $this->media(), 'staff' => false]);
+            'templates' => $this->templates(), 'media' => $this->media(), 'staff' => false,
+            'mask' => (bool) $me->company->setting('mask_phone', true)]);
     }
 
     protected function filtered(Request $r, $q)
@@ -155,7 +156,8 @@ class SmmController extends Controller
         $device = in_array($r->d, ['app', 'web', 'share']) ? $r->d : 'mobile';
         SmmClick::create(['company_id' => $lead->company_id, 'lead_id' => $lead->id, 'user_id' => $u->id, 'phone' => $lead->phone, 'device' => $device, 'message' => $msg]);
         $lead->forceFill(['wa_clicks' => $lead->wa_clicks + 1, 'wa_last_at' => now()])->save();
-        if ($device === 'share') return response()->json(['text' => $msg, 'phone' => $lead->phone]); // phone shares the real file itself
+        $hide = $u->isAgent() && $u->company->setting('mask_phone', true);
+        if ($device === 'share') return response()->json(['text' => $msg, 'phone' => $hide ? null : $lead->phone]); // phone shares the real file itself
         $url = match ($device) {
             'app' => 'whatsapp://send?phone=' . $num . '&text=' . rawurlencode($msg),
             'web' => 'https://web.whatsapp.com/send?phone=' . $num . '&text=' . rawurlencode($msg),

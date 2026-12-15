@@ -76,12 +76,12 @@
     <tr>@if($staff)<th><input type="checkbox" onclick="document.querySelectorAll('.lc').forEach(c=>c.checked=this.checked)"></th>@endif<th>Name</th><th>Phone</th><th>Product</th><th>List</th>@if($staff)<th>SMM agent</th>@endif<th>Messaged</th><th>WhatsApp</th></tr>
     @forelse($leads as $l)
     <tr>@if($staff)<td><input class="lc" type="checkbox" name="ids[]" value="{{ $l->id }}"></td>@endif
-      <td>{{ $l->name ?: '—' }}</td><td class="whitespace-nowrap">{{ $l->phone }}</td>
+      <td>{{ $l->name ?: '—' }}</td><td class="whitespace-nowrap select-none" oncopy="return false">{{ !$staff && ($mask ?? false) ? \App\Models\Lead::mask($l->phone) : $l->phone }}</td>
       <td>{{ $l->group->product->name ?? '—' }}</td><td class="text-xs">{{ $l->group->name ?? '' }}</td>
       @if($staff)<td>{{ $l->smmAgent->name ?? '—' }}</td>@endif
       <td class="text-xs" id="wc{{ $l->id }}">@if($l->wa_clicks)<span class="badge bg-green-100 text-green-700">✓ {{ $l->wa_clicks }}×</span> {{ $l->wa_last_at?->timezone('Asia/Dhaka')->format('d M, h:i A') }}@else — @endif</td>
       <td class="whitespace-nowrap"><a href="/smm/go/{{ $l->id }}" data-id="{{ $l->id }}" target="_blank" rel="noopener" class="wa btn btn-sm" style="background:#25D366">💬 WhatsApp</a>
-        <button type="button" data-id="{{ $l->id }}" data-phone="{{ $l->phone }}" class="shareBtn btn btn-sm btn-gray hidden" title="Send the real photo/video from this phone">📎 Send file</button></td></tr>
+        <button type="button" data-id="{{ $l->id }}" data-phone="{{ !$staff && ($mask ?? false) ? '' : $l->phone }}" class="shareBtn btn btn-sm btn-gray hidden" title="Send the real photo/video from this phone">📎 Send file</button></td></tr>
     @empty
     <tr><td colspan="8" class="text-center text-slate-500 p-6">No numbers{{ $staff ? '' : ' given to you for SMM yet' }}.</td></tr>
     @endforelse
@@ -102,7 +102,7 @@ document.querySelectorAll('.shareBtn').forEach(b=>b.addEventListener('click',asy
     const j=await fetch('/smm/go/'+b.dataset.id+'?d=share&t='+tpl.value).then(r=>r.json());
     const blob=await fetch(m.url).then(r=>r.blob());
     const file=new File([blob], m.url.split('/').pop(), {type: blob.type});
-    if(navigator.clipboard) try{ await navigator.clipboard.writeText(b.dataset.phone); }catch(e){}
+    if(navigator.clipboard && b.dataset.phone) try{ await navigator.clipboard.writeText(b.dataset.phone); }catch(e){}
     await navigator.share({files:[file], text:j.text});
     b.textContent='✓ Sent';
   }catch(e){ b.textContent='📎 Send file'; }
