@@ -34,12 +34,12 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
       @if($u->isSuper())
         @php($links = ['/super' => '🏢 Companies', '/super/companies/create' => '+ New Company', '/super/plans' => '📦 Packages', '/super/registrations' => '📝 Sign-ups / Renew' . (($n = \App\Models\Registration::where('status', 'pending')->count()) ? " ($n)" : ''), '/super/payments' => '💳 Payments', '/super/payment-methods' => '🏦 Payment Methods', '/super/referrals' => '🤝 Referrals', '/super/sms' => '✉️ SMS' . (($m = \App\Models\SmsRecharge::where('status', 'pending')->count()) ? " ($m)" : '')])
       @elseif($u->isAgent())
-        @php($links = ['/dialer/dashboard' => '📊 Dashboard', '/dialer/lists' => '📋 Lead List', '/dialer' => '📞 Dialer', '/dialer/followups' => '⏰ Follow-ups', '/dialer/manual-order' => '➕ New Order', '/dialer/orders' => '📦 My Orders', '/wallet' => '💰 Wallet'])
+        @php($links = ['/dialer/dashboard' => '📊 Dashboard', '/dialer/lists' => '📋 Lead List', '/dialer/smm' => '💬 SMM', '/dialer' => '📞 Dialer', '/dialer/followups' => '⏰ Follow-ups', '/dialer/manual-order' => '➕ New Order', '/dialer/orders' => '📦 My Orders', '/wallet' => '💰 Wallet'])
       @else
         @php($links['/dashboard'] = '📊 Dashboard')
         @if($u->teamCan('monitor')) @php($links['/team/live'] = '🟢 Live Monitor') @endif
         @if($u->hasPerm('orders')) @php($links['/orders'] = '📦 Orders') @endif
-        @if($u->teamCan('assign', 'leads')) @php($links['/leads'] = '👥 Leads') @endif
+        @if($u->teamCan('assign', 'leads')) @php($links['/leads'] = '👥 Leads') @php($links['/smm'] = '💬 SMM') @endif
         @if($u->hasPerm('leads')) @php($links['/leads/upload'] = '⬆️ Upload Leads') @php($links['/leads/products'] = '🔗 Lists → Products') @php($links['/blacklist'] = '🚫 Blacklist') @endif
         @if($u->hasPerm('products')) @php($links['/products'] = '🛍️ Products') @endif
         @if($u->teamCan('monitor')) @php($links['/team/calls'] = '🎧 Call Logs') @endif

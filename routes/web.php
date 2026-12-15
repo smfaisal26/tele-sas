@@ -50,6 +50,8 @@ Route::middleware('role:super_admin')->prefix('super')->group(function () {
 });
 
 Route::middleware('role')->group(function () {
+    Route::get('/smm/go/{lead}', [C\SmmController::class, 'go'])->whereNumber('lead');
+    Route::get('/smm/history', [C\SmmController::class, 'history']);
     Route::get('/dashboard', [C\DashboardController::class, 'index']);
     Route::get('/wallet', [C\WalletController::class, 'mine']);
     Route::get('/profile', [C\ProfileController::class, 'edit']);
@@ -66,6 +68,7 @@ Route::middleware('role:agent')->prefix('dialer')->group(function () {
     Route::get('/followups', [C\DialerController::class, 'followups']);
     Route::get('/dashboard', [C\DialerController::class, 'dashboard']);
     Route::get('/lists', [C\DialerController::class, 'lists']);
+    Route::get('/smm', [C\SmmController::class, 'mine']);
     Route::get('/lists/{group}/call', [C\DialerController::class, 'useList'])->whereNumber('group');
     Route::post('/call-via', [C\DialerController::class, 'callVia']);
     Route::get('/manual-order', [C\DialerController::class, 'manualOrderForm']);
@@ -93,6 +96,10 @@ Route::middleware('role:admin,manager,team_leader')->group(function () {
         Route::get('/reports', [C\ReportController::class, 'index']);
     });
     Route::middleware('tlperm:assign,leads')->group(function () {
+        Route::get('/smm', [C\SmmController::class, 'index']);
+        Route::post('/smm/assign', [C\SmmController::class, 'assign']);
+        Route::post('/smm/unassign', [C\SmmController::class, 'unassign']);
+        Route::post('/smm/templates', [C\SmmController::class, 'templatesSave']);
         Route::get('/leads', [C\LeadController::class, 'index']);
         Route::get('/leads/{lead}', [C\LeadController::class, 'show'])->whereNumber('lead');
         Route::post('/leads/assign', [C\LeadController::class, 'assign']);

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Lead extends Model
 {
     protected $guarded = [];
-    protected $casts = ['last_called_at' => 'datetime', 'callback_at' => 'datetime'];
+    protected $casts = ['last_called_at' => 'datetime', 'callback_at' => 'datetime', 'wa_last_at' => 'datetime'];
 
     public const STATUSES = [
         'order_confirmed' => 'Order Confirmed', 'follow_up' => 'Follow Up', 'interested' => 'Interested', 'call_back' => 'Call Back',
@@ -23,6 +23,8 @@ class Lead extends Model
     public function group() { return $this->belongsTo(LeadGroup::class, 'lead_group_id'); }
     public function agent() { return $this->belongsTo(User::class, 'assigned_to'); }
     public function calls() { return $this->hasMany(CallLog::class)->latest(); }
+
+    public function smmAgent() { return $this->belongsTo(User::class, 'smm_agent_id'); }
 
     public static function normalize(string $p): ?string
     {
