@@ -15,6 +15,7 @@
     <label class="text-sm flex items-center gap-2"><input type="checkbox" name="remember" value="1"> Remember me</label>
     <button class="btn w-full justify-center">Login</button>
     <a href="/register" class="btn btn-gray w-full justify-center">🏢 Register your company</a>
+    <a href="/app.apk" download="TeleSAS.apk" class="btn btn-green w-full justify-center">📱 Download Android App</a>
   </form>
 </div>
 @endsection
