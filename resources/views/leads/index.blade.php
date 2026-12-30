@@ -6,16 +6,26 @@
   $kinds = ['new' => '🆕 Not called yet', 'no_answer' => '📵 No Answer', 'busy' => '⛔ Busy', 'switched_off' => '📴 Switched Off', 'not_reachable' => '📡 Not Reachable', 'follow_up' => $S['follow_up'], 'call_back' => $S['call_back'], 'interested' => $S['interested']];
   $on = old('statuses', ['new', ...\App\Models\Lead::RETRY]);
   $toOld = array_map('intval', old('agents', []));
+  $grOld = array_map('intval', (array) old('groups', array_filter([request('group')])));
 @endphp
 <form method="post" action="/leads/reassign" id="ra" class="card p-4 mb-4 border-2 !border-indigo-200">@csrf
   <div class="font-semibold text-lg mb-3">🔄 Reassign numbers to another agent</div>
   <div class="mb-3"><div class="lbl">1. Which numbers?</div>
+    <div class="text-xs text-slate-500 mb-1">Group <span id="ra-gsum" class="font-semibold text-indigo-700"></span>
+      <button type="button" class="ml-2 text-indigo-600 underline" data-ra-groups="all">Select all</button>
+      <button type="button" class="ml-2 text-indigo-600 underline" data-ra-groups="">Clear</button></div>
+    <div class="flex flex-wrap gap-2 max-h-44 overflow-y-auto mb-3">@forelse($groups as $g)
+      <label class="flex items-center gap-2 border rounded-lg px-3 py-2 text-sm cursor-pointer bg-white"><input type="checkbox" name="groups[]" value="{{ $g->id }}" @checked(in_array((int) $g->id, $grOld, true))> <span>{{ $g->name }}@if($g->product)<span class="text-xs text-slate-500"> · {{ $g->product->name }}</span>@endif</span> <b class="text-indigo-700" data-gcount="{{ $g->id }}"></b></label>
+    @empty<span class="text-sm text-slate-500">No group yet</span>@endforelse</div>
+    <div class="text-xs text-slate-500 mb-1">Call result
+      <button type="button" class="ml-2 text-indigo-600 underline" data-ra-pick="{{ implode(',', array_keys($kinds)) }}">Select all</button>
+      <button type="button" class="ml-2 text-indigo-600 underline" data-ra-pick="{{ implode(',', \App\Models\Lead::RETRY) }}">Didn't answer</button>
+      <button type="button" class="ml-2 text-indigo-600 underline" data-ra-pick="new">Not called</button></div>
     <div class="flex flex-wrap gap-2">@foreach($kinds as $k => $l)
       <label class="flex items-center gap-2 border rounded-lg px-3 py-2 text-sm cursor-pointer bg-white"><input type="checkbox" name="statuses[]" value="{{ $k }}" @checked(in_array($k, $on))> {{ $l }} <b class="text-indigo-700" data-count="{{ $k }}"></b></label>
     @endforeach</div></div>
-  <div class="mb-3 grid sm:grid-cols-3 gap-3">
+  <div class="mb-3 grid sm:grid-cols-2 gap-3">
     <div><label class="lbl" for="ra-from">2. From agent</label><select class="inp" name="from" id="ra-from"><option value="all">All agents</option><option value="none" @selected(old('from') === 'none')>Unassigned</option>@foreach($owners as $a)<option value="{{ $a->id }}" @selected(old('from') == $a->id)>{{ $a->name }}{{ $a->active ? '' : ' (inactive)' }}</option>@endforeach</select></div>
-    <div><label class="lbl" for="ra-group">List</label><select class="inp" name="group" id="ra-group"><option value="">All lists</option>@foreach($groups as $g)<option value="{{ $g->id }}" @selected(old('group', request('group')) == $g->id)>{{ $g->name }}</option>@endforeach</select></div>
     <div><label class="lbl" for="ra-limit">How many? (empty = all)</label><input class="inp" type="number" min="1" name="limit" id="ra-limit" value="{{ old('limit') }}" placeholder="All"></div>
   </div>
   <div class="mb-3"><div class="lbl">3. Give to (more than one = split equally)</div>
@@ -29,18 +39,21 @@
 <script>
 (function () {
   const rows = @json($pending), f = document.getElementById('ra'), go = document.getElementById('ra-go');
-  const from = f.elements['from'], group = f.elements['group'], limit = f.elements['limit'];
+  const from = f.elements['from'], limit = f.elements['limit'];
   const picked = n => [...f.querySelectorAll('input[name="' + n + '"]:checked')].map(i => i.value);
   function update() {
     f.querySelectorAll('input[name="agents[]"]').forEach(i => { i.disabled = i.value === from.value; if (i.disabled) i.checked = false; });
-    const to = picked('agents[]').map(Number), st = picked('statuses[]'), count = {};
+    const to = picked('agents[]').map(Number), st = picked('statuses[]'), gr = picked('groups[]').map(Number), count = {}, gcount = {};
     rows.forEach(r => {
       if (from.value === 'all' ? !r.a : r.a !== (from.value === 'none' ? 0 : Number(from.value))) return;
-      if (group.value && r.g !== Number(group.value)) return;
       if (to.includes(r.a)) return; // already with a chosen agent
+      if (st.includes(r.s)) gcount[r.g] = (gcount[r.g] || 0) + r.c;
+      if (gr.length && !gr.includes(r.g)) return; // no group ticked = all groups
       count[r.s] = (count[r.s] || 0) + r.c;
     });
     f.querySelectorAll('[data-count]').forEach(b => b.textContent = count[b.dataset.count] || 0);
+    f.querySelectorAll('[data-gcount]').forEach(b => b.textContent = gcount[b.dataset.gcount] || 0);
+    document.getElementById('ra-gsum').textContent = gr.length ? '(' + gr.length + ' selected)' : '(all groups)';
     let n = st.reduce((t, s) => t + (count[s] || 0), 0);
     if (Number(limit.value) > 0) n = Math.min(n, Number(limit.value));
     go.textContent = !to.length ? 'Select agent(s) to give to' : 'Reassign ' + n + ' numbers' + (to.length > 1 ? ' to ' + to.length + ' agents' : '');
@@ -48,12 +61,14 @@
   }
   f.addEventListener('input', update);
   f.addEventListener('submit', () => { go.disabled = true; });
+  const tick = (name, want) => { f.querySelectorAll('input[name="' + name + '"]').forEach(i => i.checked = want === 'all' || want.split(',').includes(i.value)); update(); };
+  f.querySelectorAll('[data-ra-groups]').forEach(b => b.addEventListener('click', () => tick('groups[]', b.dataset.raGroups)));
+  f.querySelectorAll('[data-ra-pick]').forEach(b => b.addEventListener('click', () => tick('statuses[]', b.dataset.raPick)));
   // counts in the agent table open this box already filled in
   document.querySelectorAll('[data-ra-from]').forEach(b => b.addEventListener('click', () => {
     from.value = b.dataset.raFrom;
-    const want = b.dataset.raStatus.split(',');
-    f.querySelectorAll('input[name="statuses[]"]').forEach(i => i.checked = want.includes(i.value));
-    update(); f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    tick('groups[]', '{{ (int) request('group') ?: '' }}'); // table counts are for the filtered group, or all
+    tick('statuses[]', b.dataset.raStatus); f.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }));
   window.addEventListener('pageshow', update);
   update();

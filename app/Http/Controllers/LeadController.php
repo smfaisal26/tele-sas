@@ -232,13 +232,13 @@ class LeadController extends Controller
     {
         $r->validate([
             'statuses' => 'required|array|min:1', 'statuses.*' => 'in:' . implode(',', Lead::PENDING),
-            'agents' => 'required|array|min:1', 'from' => 'required', 'group' => 'nullable|integer', 'limit' => 'nullable|integer|min:1',
+            'agents' => 'required|array|min:1', 'from' => 'required', 'groups' => 'nullable|array', 'groups.*' => 'integer', 'group' => 'nullable|integer', 'limit' => 'nullable|integer|min:1',
         ], ['statuses.required' => 'Select which numbers to move', 'agents.required' => 'Select at least one agent to give the numbers to']);
         $q = Lead::where('company_id', $this->cid())->whereIn('status', $r->statuses);
         if ($r->from === 'none') $q->whereNull('assigned_to');
         elseif ($r->from === 'all') $q->whereNotNull('assigned_to');
         else $q->where('assigned_to', (int) $r->from);
-        if ($r->group) $q->where('lead_group_id', $r->group);
+        if ($groups = array_filter((array) ($r->groups ?: $r->group))) $q->whereIn('lead_group_id', $groups); // none ticked = all groups
         return $this->transfer($q, $r->agents, $r->limit ? (int) $r->limit : null);
     }
 

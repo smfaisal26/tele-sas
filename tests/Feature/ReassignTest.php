@@ -51,6 +51,18 @@ class ReassignTest extends TestCase
         $this->assertSame([7, 34, 33, 33], [$this->has($a), $this->has($b), $this->has($c), $this->has($d)]);
     }
 
+    public function test_moves_only_chosen_groups(): void
+    {
+        [$a, $b] = [$this->user('agent'), $this->user('agent')];
+        $ids = [];
+        foreach ([2, 3, 4] as $n) { $this->g = $this->list(); $ids[] = $this->g->id; $this->leads($n, $a, 'busy'); }
+        $post = ['statuses' => ['busy'], 'from' => $a->id, 'agents' => [$b->id]];
+        $this->actingAs($this->admin)->post('/leads/reassign', $post + ['groups' => [$ids[0], $ids[2]]]);
+        $this->assertSame([3, 6], [$this->has($a), $this->has($b)]);
+        $this->post('/leads/reassign', $post); // no group = all groups
+        $this->assertSame([0, 9], [$this->has($a), $this->has($b)]);
+    }
+
     public function test_all_agents_keeps_targets_own_numbers_and_respects_limit(): void
     {
         [$a, $b] = [$this->user('agent', ['active' => false]), $this->user('agent')];
