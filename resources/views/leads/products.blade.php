@@ -20,7 +20,7 @@
       @foreach($rows->whereNotNull('assigned_to')->sortByDesc('c') as $x)<span class="badge bg-indigo-100 text-indigo-700 mr-1 mb-1">{{ $agents[$x->assigned_to] ?? 'Agent #'.$x->assigned_to }}: {{ number_format($x->c) }}</span>@endforeach
       @if($un)<span class="badge bg-amber-100 text-amber-800">Unassigned: {{ number_format($un) }}</span>@endif
     </td>
-    <td><a class="btn btn-gray btn-sm" href="/leads?group={{ $g->id }}">View / Assign</a></td></tr>
+    <td><a class="btn btn-gray btn-sm" href="/groups/{{ $g->id }}">View / Assign</a></td></tr>
   @endforeach
   </table>
 </div>

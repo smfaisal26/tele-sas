@@ -26,9 +26,16 @@ class LeadController extends Controller
         if ($r->agent) $q->where('assigned_to', $r->agent === 'none' ? null : $r->agent);
         if ($r->phone) $q->where('phone', 'like', '%' . $r->phone . '%');
         $leads = $q->latest('id')->paginate(50)->withQueryString();
-        $groups = LeadGroup::where('company_id', $this->cid())->withCount('leads')->with('product')->latest()->get();
+        $groups = LeadGroup::where('company_id', $this->cid())->latest()->get(['id', 'name']);
         $agents = $this->agents();
         $products = Product::where('company_id', $this->cid())->orderBy('name')->get(['id', 'name']);
+        return view('leads.index', compact('leads', 'groups', 'agents', 'products'));
+    }
+
+    /** data for the "Reassign numbers" box and the agent-wise table (on the Call Lists page) */
+    protected function reassignData(Request $r): array
+    {
+        $agents = $this->agents();
         // agent-wise summary: how many numbers each agent got and where they stand
         $retry = "'" . implode("','", Lead::RETRY) . "'"; $follow = "'" . implode("','", Lead::FOLLOW) . "'";
         $sq = Lead::where('company_id', $this->cid())->whereIn('assigned_to', $agents->pluck('id'));
@@ -41,7 +48,7 @@ class LeadController extends Controller
             ->where(fn ($w) => $w->whereNull('assigned_to')->orWhereIn('assigned_to', $owners->pluck('id')))
             ->selectRaw('assigned_to, lead_group_id, status, count(*) c')->groupBy('assigned_to', 'lead_group_id', 'status')->get()
             ->map(fn ($x) => ['a' => (int) $x->assigned_to, 'g' => (int) $x->lead_group_id, 's' => $x->status, 'c' => (int) $x->c])->values();
-        return view('leads.index', compact('leads', 'groups', 'agents', 'products', 'summary', 'owners', 'pending'));
+        return compact('agents', 'summary', 'owners', 'pending');
     }
 
     protected function agents()
@@ -125,7 +132,7 @@ class LeadController extends Controller
                 $msg .= " | {$prod->name}: $n";
             }
         }
-        return redirect(($fromGroups ? '/groups/' : '/leads?group=') . $group->id)->with('ok', $msg);
+        return redirect('/groups/' . $group->id)->with('ok', $msg);
     }
 
     /** phones already in any list of this product (null product = lists without product) */
@@ -203,7 +210,7 @@ class LeadController extends Controller
             if ($new) $last = $new;
         }
         if (!$last) return back()->with('err', 'No new numbers: ' . implode(', ', $msg));
-        return redirect($products->count() > 1 ? '/leads/upload' : '/leads?group=' . $last->id)->with('ok', 'New list(s) created → ' . implode(' | ', $msg) . '. Now assign them to agents.');
+        return redirect($products->count() > 1 ? '/leads/upload' : '/groups/' . $last->id)->with('ok', 'New list(s) created → ' . implode(' | ', $msg) . '. Now assign them to agents.');
     }
 
     /** selected numbers (from Leads table) -> new list(s) for chosen product(s) */

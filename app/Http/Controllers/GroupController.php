@@ -37,7 +37,7 @@ class GroupController extends LeadController
         $work = $owners->map(fn ($a) => (object) ['agent' => $a, 'left' => (int) ($left[$a->id] ?? 0), 'calls' => (int) ($calls[$a->id] ?? 0), 'orders' => (int) ($orders[$a->id] ?? 0)])
             ->filter(fn ($w) => $w->agent->active || $w->left || $w->calls)->values(); // someone who left shows only while numbers are stuck there
         $products = Product::where('company_id', $cid)->orderBy('name')->get(['id', 'name']);
-        return view('groups.index', compact('groups', 'counts', 'work', 'products'));
+        return view('groups.index', compact('groups', 'counts', 'work', 'products') + $this->reassignData($r));
     }
 
     /** one group: numbers by call result, search, distribute, add more */
