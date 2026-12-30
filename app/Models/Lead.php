@@ -19,6 +19,9 @@ class Lead extends Model
     // statuses that put the lead back into the calling queue
     public const RETRY = ['no_answer', 'busy', 'switched_off', 'not_reachable'];
 
+    // not finished = may be moved to another agent
+    public const PENDING = ['new', ...self::RETRY, ...self::FOLLOW];
+
     public function company() { return $this->belongsTo(Company::class); }
     public function group() { return $this->belongsTo(LeadGroup::class, 'lead_group_id'); }
     public function agent() { return $this->belongsTo(User::class, 'assigned_to'); }
