@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">10X TeleSAS</string>
+    <string name="offline_message">ইন্টারনেট সংযোগ নেই।\nমোবাইল ডেটা বা Wi-Fi দেখে আবার চেষ্টা করুন।</string>
+    <string name="offline_retry">আবার চেষ্টা করুন</string>
 </resources>

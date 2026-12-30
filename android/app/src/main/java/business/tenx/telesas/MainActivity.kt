@@ -8,6 +8,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.util.Base64
 import android.os.Bundle
 import android.os.Environment
 import android.view.View
@@ -15,17 +18,27 @@ import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
+import java.io.File
+import kotlin.concurrent.thread
 import android.widget.FrameLayout
 
 class MainActivity : AppCompatActivity() {
@@ -34,6 +47,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swipe: SwipeRefreshLayout
     private lateinit var progress: ProgressBar
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private lateinit var offline: View
+    private var loadFailed = false
     private var pendingTel: String? = null
     private val host = Uri.parse(BuildConfig.START_URL).host
 
@@ -59,6 +74,8 @@ class MainActivity : AppCompatActivity() {
         swipe = SwipeRefreshLayout(this).apply { addView(web) }
         val root = FrameLayout(this).apply {
             addView(swipe)
+            offline = offlineView()
+            addView(offline)
             addView(progress, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 8))
         }
         setContentView(root)
@@ -77,6 +94,8 @@ class MainActivity : AppCompatActivity() {
             userAgentString = "$userAgentString TeleSASApp/${BuildConfig.VERSION_NAME}"
         }
 
+        installBridge()
+
         // pull to refresh only when page is at the top
         swipe.setOnRefreshListener { web.reload() }
         swipe.setOnChildScrollUpCallback { _, _ -> web.scrollY > 0 }
@@ -87,11 +106,20 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 progress.visibility = View.VISIBLE
+                loadFailed = false
+            }
+
+            // no internet: our own Retry screen instead of the browser error page
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                if (!req.isForMainFrame) return
+                loadFailed = true
+                offline.visibility = View.VISIBLE
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
                 swipe.isRefreshing = false
+                if (!loadFailed) offline.visibility = View.GONE
                 CookieManager.getInstance().flush()
             }
         }
@@ -103,7 +131,7 @@ class MainActivity : AppCompatActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = cb
                 return try {
-                    pickFiles.launch(params.createIntent()); true
+                    pickFiles.launch(chooserIntent(params)); true
                 } catch (e: ActivityNotFoundException) {
                     fileCallback = null; false
                 }
@@ -137,6 +165,93 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl(intent?.data?.takeIf { it.host == host }?.toString() ?: BuildConfig.START_URL)
+    }
+
+    /**
+     * The default chooser intent uses the page's first accept value as a MIME type, so ".xlsx,.csv,.txt"
+     * opens an empty or broken picker. Extensions can't be matched reliably on Android: show every file then.
+     */
+    private fun chooserIntent(params: WebChromeClient.FileChooserParams): Intent {
+        val accept = params.acceptTypes.flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }
+        val mimes = if (accept.all { it.contains('/') }) accept else emptyList()
+        return Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mimes.singleOrNull() ?: "*/*"
+            if (mimes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, mimes.toTypedArray())
+            if (params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+    }
+
+    /** Lets our own site (no other origin) share files and print; see assets/bridge.js */
+    private fun installBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        val start = Uri.parse(BuildConfig.START_URL)
+        val origins = setOf("${start.scheme}://${start.authority}")
+        WebViewCompat.addWebMessageListener(web, "TeleApp", origins) { _, message, _, isMainFrame, reply ->
+            if (!isMainFrame) return@addWebMessageListener
+            val msg = try { JSONObject(message.data ?: "") } catch (_: Exception) { return@addWebMessageListener }
+            when (msg.optString("type")) {
+                "print" -> printPage()
+                "share" -> thread { // decoding a 16 MB video must not freeze the screen
+                    val result = try {
+                        val intent = shareIntent(msg)
+                        runOnUiThread { if (!isFinishing) startActivity(Intent.createChooser(intent, null)) }
+                        "ok"
+                    } catch (e: Exception) { "share failed" }
+                    runOnUiThread { reply.postMessage(result) }
+                }
+            }
+        }
+        val js = assets.open("bridge.js").bufferedReader().use { it.readText() }
+        WebViewCompat.addDocumentStartJavaScript(web, js, origins)
+    }
+
+    private fun shareIntent(msg: JSONObject): Intent {
+        val dir = File(cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+        val files = msg.getJSONArray("files")
+        var mime = "text/plain"
+        val uris = ArrayList<Uri>()
+        for (i in 0 until files.length()) {
+            val f = files.getJSONObject(i)
+            val name = File(f.getString("name")).name.ifEmpty { "file$i" }
+            val out = File(dir, name)
+            out.writeBytes(Base64.decode(f.getString("data"), Base64.DEFAULT))
+            uris += FileProvider.getUriForFile(this, "$packageName.files", out)
+            val type = f.optString("type").ifEmpty { "*/*" }
+            mime = if (i == 0 || mime == type) type else "*/*"
+        }
+        return Intent(if (uris.size > 1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).apply {
+            type = mime
+            msg.optString("text").takeIf { it.isNotEmpty() }?.let { putExtra(Intent.EXTRA_TEXT, it) }
+            if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0])
+            if (uris.size > 1) putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    private fun printPage() {
+        val name = web.title?.takeIf { it.isNotBlank() } ?: getString(R.string.app_name)
+        (getSystemService(PRINT_SERVICE) as PrintManager)
+            .print(name, web.createPrintDocumentAdapter(name), PrintAttributes.Builder().build())
+    }
+
+    private fun offlineView(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = android.view.Gravity.CENTER
+        setBackgroundColor(ContextCompat.getColor(context, R.color.bg))
+        isClickable = true // keep taps away from the error page underneath
+        visibility = View.GONE
+        addView(TextView(context).apply {
+            text = getString(R.string.offline_message)
+            textSize = 17f
+            gravity = android.view.Gravity.CENTER
+            setPadding(48, 0, 48, 32)
+        })
+        addView(Button(context).apply {
+            text = getString(R.string.offline_retry)
+            setOnClickListener { web.reload() }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
 
     /** true = handled outside the WebView */
