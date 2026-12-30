@@ -22,7 +22,7 @@ class DialerController extends Controller
         return $lead;
     }
 
-    /** next lead in queue: due callbacks first, then new, then retry (1h gap, max 3 tries) */
+    /** next lead in queue: due callbacks first, then new, then retry (1h gap, max 3 tries per agent) */
     protected function nextLead(): ?Lead
     {
         $me = $this->me();
@@ -36,8 +36,10 @@ class DialerController extends Controller
         $lead = $base()->whereNotNull('callback_at')->where('callback_at', '<=', now())
                 ->whereIn('status', Lead::FOLLOW)->orderBy('callback_at')->first()
             ?? $base()->where('status', 'new')->orderByRaw('last_called_at is not null, last_called_at')->orderBy('id')->first()
-            ?? $base()->whereIn('status', Lead::RETRY)->where('attempts', '<', 3)
-                ->where('last_called_at', '<', now()->subHour())->orderBy('last_called_at')->first();
+            ?? $base()->whereIn('status', Lead::RETRY)->whereRaw('attempts < attempts_before + 3')
+                // reassigned and not yet tried by this agent -> no 1h wait
+                ->where(fn ($q) => $q->where('last_called_at', '<', now()->subHour())->orWhere(fn ($w) => $w->where('attempts_before', '>', 0)->whereColumn('attempts', 'attempts_before')))
+                ->orderBy('last_called_at')->first();
         if ($lead) session(['current_lead' => $lead->id]);
         return $lead;
     }

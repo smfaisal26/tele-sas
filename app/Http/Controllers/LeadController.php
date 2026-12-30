@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\LeadImporter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class LeadController extends Controller
 {
@@ -34,7 +35,13 @@ class LeadController extends Controller
         if ($r->group) $sq->where('lead_group_id', $r->group);
         $summary = $sq->selectRaw("assigned_to, count(*) c, sum(case when status='new' then 1 else 0 end) fresh, sum(case when status in ($retry) then 1 else 0 end) retry, sum(case when status in ($follow) then 1 else 0 end) follow, sum(case when status='order_confirmed' then 1 else 0 end) orders")
             ->groupBy('assigned_to')->get()->keyBy(fn ($x) => (int) $x->assigned_to);
-        return view('leads.index', compact('leads', 'groups', 'agents', 'products', 'summary'));
+        // reassign box: unfinished numbers per owner / list / status (0 = unassigned)
+        $owners = $this->owners();
+        $pending = Lead::where('company_id', $this->cid())->whereIn('status', Lead::PENDING)
+            ->where(fn ($w) => $w->whereNull('assigned_to')->orWhereIn('assigned_to', $owners->pluck('id')))
+            ->selectRaw('assigned_to, lead_group_id, status, count(*) c')->groupBy('assigned_to', 'lead_group_id', 'status')->get()
+            ->map(fn ($x) => ['a' => (int) $x->assigned_to, 'g' => (int) $x->lead_group_id, 's' => $x->status, 'c' => (int) $x->c])->values();
+        return view('leads.index', compact('leads', 'groups', 'agents', 'products', 'summary', 'owners', 'pending'));
     }
 
     protected function agents()
@@ -42,6 +49,14 @@ class LeadController extends Controller
         $u = auth()->user();
         return $u->isTL() ? $u->agents()->where('active', true)->get()
             : User::where('company_id', $this->cid())->where('role', 'agent')->where('active', true)->get();
+    }
+
+    /** agents whose numbers can be moved: also inactive ones (someone who left still holds numbers) */
+    protected function owners()
+    {
+        $u = auth()->user();
+        return ($u->isTL() ? $u->agents() : User::where('company_id', $this->cid())->where('role', 'agent'))
+            ->orderByDesc('active')->orderBy('name')->get();
     }
 
     public function uploadForm()
@@ -205,17 +220,59 @@ class LeadController extends Controller
     public function assign(Request $r)
     {
         $r->validate(['agents' => 'required|array|min:1']);
-        $agents = $this->agents()->whereIn('id', $r->agents)->pluck('id')->values();
-        abort_if($agents->isEmpty(), 422);
         $q = Lead::where('company_id', $this->cid());
         if ($r->ids) $q->whereIn('id', $r->ids);
         elseif ($r->group_id) $q->where('lead_group_id', $r->group_id)->whereNull('assigned_to');
-        elseif ($r->from_agent) $q->where('assigned_to', $r->from_agent)->whereIn('status', ['new', ...Lead::FOLLOW, ...Lead::RETRY]);
-        else return back()->with('err', 'Select leads, a group or an agent');
+        else return back()->with('err', 'Select leads or a group');
+        return $this->transfer($q, $r->agents);
+    }
+
+    /** Move unfinished numbers by call result (not called, no answer, busy ...) from one/all agents to other agent(s) */
+    public function reassign(Request $r)
+    {
+        $r->validate([
+            'statuses' => 'required|array|min:1', 'statuses.*' => 'in:' . implode(',', Lead::PENDING),
+            'agents' => 'required|array|min:1', 'from' => 'required', 'group' => 'nullable|integer', 'limit' => 'nullable|integer|min:1',
+        ], ['statuses.required' => 'Select which numbers to move', 'agents.required' => 'Select at least one agent to give the numbers to']);
+        $q = Lead::where('company_id', $this->cid())->whereIn('status', $r->statuses);
+        if ($r->from === 'none') $q->whereNull('assigned_to');
+        elseif ($r->from === 'all') $q->whereNotNull('assigned_to');
+        else $q->where('assigned_to', (int) $r->from);
+        if ($r->group) $q->where('lead_group_id', $r->group);
+        return $this->transfer($q, $r->agents, $r->limit ? (int) $r->limit : null);
+    }
+
+    /** give the leads of $q to the agents, split evenly within each product; history, status and note stay */
+    protected function transfer($q, array $agentIds, ?int $limit = null)
+    {
+        @set_time_limit(0);
+        $agents = $this->agents()->whereIn('id', $agentIds)->values();
+        abort_if($agents->isEmpty(), 422);
         if (auth()->user()->isTL()) $q->where(fn ($w) => $w->whereNull('assigned_to')->orWhereIn('assigned_to', auth()->user()->agents()->pluck('id')));
-        $ids = $q->pluck('id');
-        foreach ($ids->values() as $i => $id) Lead::where('id', $id)->update(['assigned_to' => $agents[$i % $agents->count()]]);
-        return back()->with('ok', $ids->count() . ' leads assigned to ' . $agents->count() . ' agent(s)');
+        // numbers a chosen agent already has stay with that agent
+        $q->where(fn ($w) => $w->whereNull('assigned_to')->orWhereNotIn('assigned_to', $agents->pluck('id')));
+        $productOf = LeadGroup::where('company_id', $this->cid())->pluck('product_id', 'id');
+        $given = $total = $to = []; $moved = $noAgent = 0;
+        foreach ($q->orderBy('id')->toBase()->get(['id', 'lead_group_id']) as $l) {
+            if ($limit && $moved >= $limit) break;
+            $pid = (int) ($productOf[$l->lead_group_id] ?? 0);
+            // an agent limited to some products would never see other products' numbers
+            $pick = $agents->filter(fn ($a) => !($scope = $a->productScope()) || in_array($pid, $scope, true))
+                ->sortBy(fn ($a) => [$given[$pid][$a->id] ?? 0, $total[$a->id] ?? 0])->first();
+            if (!$pick) { $noAgent++; continue; }
+            $given[$pid][$pick->id] = ($given[$pid][$pick->id] ?? 0) + 1;
+            $total[$pick->id] = ($total[$pick->id] ?? 0) + 1;
+            $to[$pick->id][] = $l->id;
+            $moved++;
+        }
+        DB::transaction(function () use ($to) {
+            foreach ($to as $agentId => $ids) foreach (array_chunk($ids, 500) as $chunk)
+                Lead::whereIn('id', $chunk)->update(['assigned_to' => $agentId, 'attempts_before' => DB::raw('attempts')]);
+        });
+        $skip = $noAgent ? " ($noAgent skipped: the chosen agent is not allowed for that product)" : '';
+        if (!$moved) return back()->with('err', 'No numbers to move' . $skip);
+        $split = $agents->filter(fn ($a) => isset($total[$a->id]))->map(fn ($a) => $a->name . ': ' . $total[$a->id])->implode(', ');
+        return back()->with('ok', "$moved numbers assigned → $split$skip");
     }
 
     /** take numbers back from an agent (pending ones, or selected ones) -> they become unassigned again */
