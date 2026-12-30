@@ -39,7 +39,7 @@
       <td>{{ number_format($g->pending_count) }}</td>
       <td>{{ number_format($g->confirmed_count) }}</td>
       <td class="text-xs whitespace-nowrap">{{ $g->created_at->format('d M Y, h:i A') }}</td>
-      <td class="whitespace-nowrap"><a class="btn btn-gray btn-sm" href="/leads?group={{ $g->id }}">View / Assign</a>
+      <td class="whitespace-nowrap"><a class="btn btn-gray btn-sm" href="/groups/{{ $g->id }}">View / Assign</a>
         <details class="inline-block align-top"><summary class="btn btn-sm btn-amber cursor-pointer list-none">➕ Assign to product(s)</summary>
           <form method="post" action="/lead-groups/{{ $g->id }}/copy" class="mt-1 w-72 card p-3 space-y-2 text-left whitespace-normal">@csrf
             <div class="text-xs text-slate-500">Tick one or more products. Same numbers will be copied into a new list for each product. Then assign them to agents.</div>

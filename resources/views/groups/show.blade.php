@@ -6,11 +6,12 @@
 @php($red = ['not_interested', 'wrong_number', 'switched_off'])
 <div class="grid lg:grid-cols-3 gap-4 items-start">
 <div class="card p-5 lg:col-span-2 min-w-0">
-  <div class="flex justify-between items-start gap-3 mb-3">
+  <div class="flex flex-wrap justify-between items-start gap-3 mb-3">
     <div class="min-w-0"><a href="/groups" class="text-xs text-indigo-600">← All groups</a>
       <h2 class="text-xl font-bold break-words">{{ $group->name }}</h2>
       <p class="text-sm text-slate-500">{{ number_format($total) }} numbers · {{ number_format($free) }} not distributed{{ $group->product ? ' · ' . $group->product->name : '' }}</p></div>
-    <div class="flex flex-wrap gap-2 justify-end shrink-0">
+    <div class="flex flex-wrap gap-2">
+    <a class="btn btn-gray btn-sm" href="/groups?group={{ $group->id }}#ra">🔄 Reassign / take back</a>
     @if(auth()->user()->hasPerm('leads') && auth()->user()->hasPerm('export'))<a class="btn btn-green btn-sm" href="/lead-groups/{{ $group->id }}/download">⬇ Download</a>@endif
     @if(auth()->user()->hasPerm('leads') && auth()->user()->hasPerm('delete'))<form method="post" action="/lead-groups/{{ $group->id }}" onsubmit="return confirm('Delete this group and its uncalled numbers?')">@csrf @method('DELETE')<input type="hidden" name="to" value="groups"><button class="btn btn-red btn-sm">Delete group</button></form>@endif
     </div>

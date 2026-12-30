@@ -5,7 +5,7 @@
 <div class="grid lg:grid-cols-3 gap-4 items-start">
 <div class="{{ $canAdd ? 'lg:col-span-2' : 'lg:col-span-3' }} space-y-4 min-w-0">
   <div class="card p-5">
-    <h2 class="text-xl font-bold">Call Lists (Groups)</h2>
+    <div class="flex flex-wrap justify-between gap-2"><h2 class="text-xl font-bold">Call Lists (Groups)</h2><span class="flex flex-wrap gap-2"><a class="btn btn-gray btn-sm" href="#ra">🔄 Reassign numbers</a><a class="btn btn-gray btn-sm" href="/leads">🔍 Search all numbers</a></span></div>
     <p class="text-sm text-slate-500 mb-4">Make a group of numbers, then open it to share them out between agents.</p>
     <div class="space-y-3">
     @forelse($groups as $g)@php($x = $counts[(int) $g->id] ?? null)
@@ -42,4 +42,5 @@
 </form>
 @endif
 </div>
+<div class="mt-4">@include('groups.reassign')</div>
 @endsection

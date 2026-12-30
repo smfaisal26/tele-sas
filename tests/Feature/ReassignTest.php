@@ -114,6 +114,7 @@ class ReassignTest extends TestCase
         $this->assertSame([3, 2], [$this->has($a), $this->has($b)]);
         $this->post('/leads/assign', ['ids' => Lead::where('assigned_to', $a->id)->pluck('id')->all(), 'agents' => [$b->id]]);
         $this->assertSame(5, $this->has($b));
-        $this->get('/leads')->assertOk()->assertSee('Reassign numbers');
+        $this->get('/leads')->assertOk()->assertDontSee('id="ra"', false);
+        $this->get('/groups?group=' . $this->g->id)->assertOk()->assertSee('id="ra"', false)->assertSee('Agent-wise numbers')->assertDontSee('👥 Leads');
     }
 }
