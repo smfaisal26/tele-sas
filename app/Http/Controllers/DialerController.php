@@ -69,9 +69,13 @@ class DialerController extends Controller
     {
         $me = $this->me();
         $rows = $me->limitLeads(Lead::where('assigned_to', $me->id))
-            ->selectRaw('lead_group_id, count(*) c, sum(case when attempts > 0 then 1 else 0 end) knocked, sum(case when status = ? then 1 else 0 end) fresh', ['new'])
+            // left = numbers the dialer will still bring: new, retry (under 3 tries) and follow-ups that are due
+            ->selectRaw('lead_group_id, count(*) c, sum(case when status = ? or (status in (?,?,?,?) and attempts < attempts_before + 3) or (status in (?,?,?) and callback_at <= ?) then 1 else 0 end) todo',
+                ['new', ...Lead::RETRY, ...Lead::FOLLOW, now()])
             ->groupBy('lead_group_id')->get()->keyBy(fn ($x) => (int) $x->lead_group_id);
-        $groups = \App\Models\LeadGroup::whereIn('id', $rows->keys())->with('product')->latest('id')->get();
+        // finished lists go to the bottom
+        $groups = \App\Models\LeadGroup::whereIn('id', $rows->keys())->with('product')->latest('id')->get()
+            ->sortByDesc(fn ($g) => (int) $rows[(int) $g->id]->todo > 0)->values();
         $active = (int) session('dialer_group');
         return view('dialer.lists', compact('groups', 'rows', 'active'));
     }
