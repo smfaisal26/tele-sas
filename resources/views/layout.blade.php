@@ -39,10 +39,10 @@ body{font-family:'Hind Siliguri',system-ui,sans-serif}
         @php($links['/dashboard'] = '📊 Dashboard')
         @if($u->teamCan('monitor')) @php($links['/team/live'] = '🟢 Live Monitor') @endif
         @if($u->hasPerm('orders')) @php($links['/orders'] = '📦 Orders') @endif
-        @if($u->teamCan('assign', 'leads')) @php($links['/leads'] = '👥 Leads') @php($links['/smm'] = '💬 SMM') @endif
+        @if($u->teamCan('assign', 'leads')) @php($links['/groups'] = '📋 Call Lists (Groups)') @php($links['/leads'] = '👥 Leads') @php($links['/smm'] = '💬 SMM') @endif
         @if($u->hasPerm('leads')) @php($links['/leads/upload'] = '⬆️ Upload Leads') @php($links['/leads/products'] = '🔗 Lists → Products') @php($links['/blacklist'] = '🚫 Blacklist') @endif
         @if($u->hasPerm('products')) @php($links['/products'] = '🛍️ Products') @endif
-        @if($u->teamCan('monitor')) @php($links['/team/calls'] = '🎧 Call Logs') @endif
+        @if($u->teamCan('monitor')) @php($links['/team/calls'] = '🎧 Call History') @endif
         @if($u->hasPerm('reports')) @php($links['/reports'] = '📊 Business Reports') @endif
         @if($u->hasPerm('users')) @php($links['/users'] = '🧑‍💼 Users') @php($links['/wallets'] = '💰 Wallets') @endif
         @if($u->isTL()) @php($links['/users'] = '🧑‍💼 My Agents') @php($links['/wallet'] = '💰 My Wallet') @endif

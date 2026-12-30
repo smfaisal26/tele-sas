@@ -101,6 +101,9 @@ Route::middleware('role:admin,manager,team_leader')->group(function () {
         Route::post('/smm/assign', [C\SmmController::class, 'assign']);
         Route::post('/smm/unassign', [C\SmmController::class, 'unassign']);
         Route::post('/smm/templates', [C\SmmController::class, 'templatesSave']);
+        Route::get('/groups', [C\GroupController::class, 'index']);
+        Route::get('/groups/{group}', [C\GroupController::class, 'open'])->whereNumber('group');
+        Route::post('/groups/{group}/distribute', [C\GroupController::class, 'distribute'])->whereNumber('group');
         Route::get('/leads', [C\LeadController::class, 'index']);
         Route::get('/leads/{lead}', [C\LeadController::class, 'show'])->whereNumber('lead');
         Route::post('/leads/assign', [C\LeadController::class, 'assign']);

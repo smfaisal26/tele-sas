@@ -79,6 +79,8 @@ class LeadController extends Controller
         @ini_set('memory_limit', '-1');
         $r->validate(['group_name' => 'required_without:group_id', 'file' => 'nullable|file', 'numbers' => 'nullable']);
         $cid = $this->cid();
+        $fromGroups = $r->to === 'groups'; // sent from the Call Lists pages
+        if ($fromGroups && !$r->hasFile('file') && trim((string) $r->numbers) === '') return back()->withInput()->with('err', 'Paste numbers or choose a file');
         $group = $r->group_id ? LeadGroup::where('company_id', $cid)->findOrFail($r->group_id)
             : LeadGroup::create(['company_id' => $cid, 'name' => $r->group_name, 'product_id' => $r->product_id ?: null, 'note' => $r->note]);
 
@@ -110,6 +112,10 @@ class LeadController extends Controller
         }
         foreach (array_chunk($batch, 500) as $chunk) Lead::insert($chunk);
         $msg = "Added: $added, Duplicate skipped: $dup, Blacklist: $blocked, Invalid: $bad";
+        if ($fromGroups && !$added) {
+            if (!$r->group_id) $group->delete(); // nothing usable: do not leave an empty group behind
+            return back()->withInput()->with('err', 'No number was added. ' . $msg);
+        }
         // same numbers also for other products (one list per product)
         if ($added && $r->extra_products) {
             $extras = Product::where('company_id', $cid)->whereIn('id', (array) $r->extra_products)
@@ -119,7 +125,7 @@ class LeadController extends Controller
                 $msg .= " | {$prod->name}: $n";
             }
         }
-        return redirect('/leads?group=' . $group->id)->with('ok', $msg);
+        return redirect(($fromGroups ? '/groups/' : '/leads?group=') . $group->id)->with('ok', $msg);
     }
 
     /** phones already in any list of this product (null product = lists without product) */
@@ -243,7 +249,7 @@ class LeadController extends Controller
     }
 
     /** give the leads of $q to the agents, split evenly within each product; history, status and note stay */
-    protected function transfer($q, array $agentIds, ?int $limit = null)
+    protected function transfer($q, array $agentIds, ?int $limit = null, ?int $perAgent = null)
     {
         @set_time_limit(0);
         $agents = $this->agents()->whereIn('id', $agentIds)->values();
@@ -256,10 +262,13 @@ class LeadController extends Controller
         foreach ($q->orderBy('id')->toBase()->get(['id', 'lead_group_id']) as $l) {
             if ($limit && $moved >= $limit) break;
             $pid = (int) ($productOf[$l->lead_group_id] ?? 0);
+            if ($perAgent && $agents->every(fn ($a) => ($total[$a->id] ?? 0) >= $perAgent)) break;
             // an agent limited to some products would never see other products' numbers
-            $pick = $agents->filter(fn ($a) => !($scope = $a->productScope()) || in_array($pid, $scope, true))
+            $pick = $agents->filter(fn ($a) => !($scope = $a->productScope()) || in_array($pid, $scope, true));
+            if ($pick->isEmpty()) { $noAgent++; continue; }
+            $pick = $pick->filter(fn ($a) => !$perAgent || ($total[$a->id] ?? 0) < $perAgent)
                 ->sortBy(fn ($a) => [$given[$pid][$a->id] ?? 0, $total[$a->id] ?? 0])->first();
-            if (!$pick) { $noAgent++; continue; }
+            if (!$pick) continue; // everyone allowed for this product is full
             $given[$pid][$pick->id] = ($given[$pid][$pick->id] ?? 0) + 1;
             $total[$pick->id] = ($total[$pick->id] ?? 0) + 1;
             $to[$pick->id][] = $l->id;
@@ -325,7 +334,7 @@ class LeadController extends Controller
         abort_if((int) $group->company_id !== (int) $this->cid() || !auth()->user()->hasPerm('delete'), 403);
         $group->leads()->where('status', 'new')->delete();
         $group->delete();
-        return back()->with('ok', 'Group deleted');
+        return (request('to') === 'groups' ? redirect('/groups') : back())->with('ok', 'Group deleted');
     }
 
     public function blacklist()
