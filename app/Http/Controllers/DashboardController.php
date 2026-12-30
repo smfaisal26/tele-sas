@@ -14,7 +14,7 @@ class DashboardController extends Controller
     {
         $u = auth()->user();
         if ($u->isSuper()) return redirect('/super');
-        if ($u->isAgent()) return redirect('/dialer');
+        if ($u->isAgent()) return redirect('/dialer/lists'); // agent picks a list first
         $cid = $u->company_id;
         $today = now()->startOfDay();
 
